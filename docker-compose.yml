@@ -1,0 +1,29 @@
+# Local PostgreSQL for Lattice.
+# Init order: 00_roles.sh (accounts) -> 10_schema.sql -> 20_seed.sql -> 30_test_db.sh (copy for pytest)
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: lattice-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${DB_NAME:-lattice}
+      URS_OWNER_PASSWORD: ${URS_OWNER_PASSWORD:?set it in .env}
+      URS_APP_PASSWORD: ${URS_APP_PASSWORD:?set it in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"   # localhost only, never exposed to the network
+    volumes:
+      - lattice-data:/var/lib/postgresql/data
+      - ./database/init/00_roles.sh:/docker-entrypoint-initdb.d/00_roles.sh:ro
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
+      - ./database/seed-data.sql:/docker-entrypoint-initdb.d/20_seed.sql:ro
+      - ./database/init/30_test_db.sh:/docker-entrypoint-initdb.d/30_test_db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${DB_NAME:-lattice}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  lattice-data:

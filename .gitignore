@@ -1,0 +1,20 @@
+# Secrets: never commit real passwords or keys
+.env
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local runtime files
+*.log
+instance/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
