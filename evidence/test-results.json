@@ -1,0 +1,3171 @@
+{
+  "system": "Lattice — University Records",
+  "generated_at": "2026-11-10T18:37:17+07:00",
+  "duration_s": 37.36,
+  "environment": {
+    "python": "3.13.9",
+    "pytest": "9.2.0",
+    "postgresql": "17.11",
+    "os": "Windows 11",
+    "git_commit": null,
+    "database": "lattice_test (separate from the demo database)"
+  },
+  "totals": {
+    "checks": 117,
+    "passed": 117,
+    "failed": 0,
+    "skipped": 0,
+    "cases": 35,
+    "cases_passed": 35,
+    "mandatory_passed": 20,
+    "own_passed": 15
+  },
+  "groups": {
+    "auth": "Authentication & sessions",
+    "authz": "Authorization",
+    "input": "Injection & validation",
+    "audit": "Audit log",
+    "platform": "Platform & secrets"
+  },
+  "cases": [
+    {
+      "id": "T01",
+      "mandatory": true,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Correct username and password",
+      "precondition": "Active account stu.an with the demo password.",
+      "role": "Student (stu.an)",
+      "request": "POST /login with username stu.an and the correct password",
+      "expected": "Login succeeds: redirect to /, new session cookie, LOGIN_SUCCESS in the audit log.",
+      "actual": [
+        "Redirect to /; new 43-char session cookie; home page greets Nguyễn Văn An",
+        "HTTP POST /login → 302",
+        "HTTP GET / → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t01_correct_username_and_password",
+            "outcome": "passed",
+            "duration": 0.2575
+          }
+        ],
+        "audit": [
+          "audit #34 LOGIN_SUCCESS · SUCCESS · stu.an · session"
+        ],
+        "duration": 0.258
+      }
+    },
+    {
+      "id": "T02",
+      "mandatory": true,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Wrong password",
+      "precondition": "Active account stu.an.",
+      "role": "Anonymous (types stu.an)",
+      "request": "POST /login with username stu.an and a wrong password",
+      "expected": "401 with the generic message only, no session cookie, LOGIN_FAILURE logged.",
+      "actual": [
+        "Page shows only “Wrong username or password.”; no session cookie",
+        "HTTP POST /login → 401"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t02_wrong_password_gives_generic_message",
+            "outcome": "passed",
+            "duration": 0.1833
+          }
+        ],
+        "audit": [
+          "audit #35 LOGIN_FAILURE · FAILURE · stu.an · session"
+        ],
+        "duration": 0.183
+      }
+    },
+    {
+      "id": "T03",
+      "mandatory": true,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Disabled account tries to log in",
+      "precondition": "stu.old is disabled (is_disabled = true); the password is correct.",
+      "role": "Anonymous (types stu.old)",
+      "request": "POST /login with username stu.old and the correct password",
+      "expected": "401 with the same generic message, no session; reason account_disabled logged.",
+      "actual": [
+        "Same message “Wrong username or password.”; audit reason = account_disabled; no session",
+        "HTTP POST /login → 401"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t03_disabled_account_cannot_log_in",
+            "outcome": "passed",
+            "duration": 0.2196
+          }
+        ],
+        "audit": [
+          "audit #36 LOGIN_FAILURE · FAILURE · stu.old · session"
+        ],
+        "duration": 0.22
+      }
+    },
+    {
+      "id": "T04",
+      "mandatory": true,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Reuse a session after logout",
+      "precondition": "stu.an is logged in; the session cookie value is copied.",
+      "role": "Student (stu.an), then an attacker with the copied cookie",
+      "request": "POST /logout, then GET / with the copied cookie in a new client",
+      "expected": "The old cookie is rejected (401 / redirect to /login); LOGOUT logged.",
+      "actual": [
+        "Copied cookie after logout: 401 for API calls, redirect to /login for the browser",
+        "HTTP POST /login → 302",
+        "HTTP GET / → 200",
+        "HTTP POST /logout → 302",
+        "HTTP GET / → 401",
+        "HTTP GET / → 302"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t04_session_cannot_be_reused_after_logout",
+            "outcome": "passed",
+            "duration": 0.2777
+          }
+        ],
+        "audit": [
+          "audit #37 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+          "audit #38 LOGOUT · SUCCESS · stu.an · session"
+        ],
+        "duration": 0.278
+      }
+    },
+    {
+      "id": "T05",
+      "mandatory": true,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Look at the users table",
+      "precondition": "Seed data with 14 accounts.",
+      "role": "DB account urs_app; System Administrator (admin.linh)",
+      "request": "SELECT username, password_hash FROM users; INSERT a plaintext password; GET /users as admin",
+      "expected": "Only Argon2id hashes with a unique salt each; plaintext insert refused by a CHECK; the users page never shows hashes.",
+      "actual": [
+        "14 rows, all Argon2id (m=65536,t=3,p=4); 14 different salts; example admin.linh: $argon2id$v=19$m=65536,t=3,p=4$HCYr0l9MNPQ…",
+        "INSERT a plaintext password → refused: CheckViolation: new row for relation \"users\" violates check constraint \"users_password_hash_check\"",
+        "HTTP GET /users → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_database.py::test_t05_user_table_holds_only_argon2id_hashes",
+            "outcome": "passed",
+            "duration": 0.0043
+          },
+          {
+            "nodeid": "tests/test_database.py::test_database_refuses_a_plaintext_password",
+            "outcome": "passed",
+            "duration": 0.0051
+          },
+          {
+            "nodeid": "tests/test_authorization.py::test_administrator_user_list_has_no_password_hashes",
+            "outcome": "passed",
+            "duration": 0.1897
+          }
+        ],
+        "audit": [],
+        "duration": 0.199
+      }
+    },
+    {
+      "id": "T06",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Student views own grades",
+      "precondition": "stu.an has grades in IS101 (8.50) and DB201 (9.00).",
+      "role": "Student (stu.an)",
+      "request": "GET /students/523H0101/grades and GET /me",
+      "expected": "Allowed (200) and the student's own scores are returned.",
+      "actual": [
+        "Own grades returned: {'DB201': '9.00', 'IS101': '8.50', 'WEB202': None}",
+        "HTTP GET /students/523H0101/grades → 200",
+        "HTTP GET /me → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t06_student_views_own_grade",
+            "outcome": "passed",
+            "duration": 0.1852
+          }
+        ],
+        "audit": [],
+        "duration": 0.185
+      }
+    },
+    {
+      "id": "T07",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Student changes the ID to another student (IDOR)",
+      "precondition": "Another student 523H0102 (stu.binh) exists.",
+      "role": "Student (stu.an)",
+      "request": "GET /students/523H0102/grades and GET /students/523H0102",
+      "expected": "Rejected with 404 (same as a missing record); RECORD_ACCESS_DENIED logged.",
+      "actual": [
+        "Another student's record → 404, exactly like an unknown ID 999H9999; RECORD_ACCESS_DENIED target student:523H0102",
+        "HTTP GET /students/523H0102/grades → 404 Not found",
+        "HTTP GET /students/523H0102 → 404 Not found",
+        "HTTP GET /students/999H9999 → 404 Not found"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t07_student_cannot_open_another_students_record",
+            "outcome": "passed",
+            "duration": 0.3366
+          }
+        ],
+        "audit": [
+          "audit #63 RECORD_ACCESS_DENIED · DENIED · stu.an · student:523H0102",
+          "audit #64 RECORD_ACCESS_DENIED · DENIED · stu.an · student:523H0102",
+          "audit #65 RECORD_ACCESS_DENIED · DENIED · stu.an · student:999H9999"
+        ],
+        "duration": 0.337
+      }
+    },
+    {
+      "id": "T08",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Student sends a grade change directly",
+      "precondition": "stu.an has 8.50 in IS101; no button exists for this.",
+      "role": "Student (stu.an)",
+      "request": "POST /grades/<IS101 enrollment of stu.an> {score: 10}",
+      "expected": "Rejected (403), score still 8.50, GRADE_UPDATE_DENIED logged.",
+      "actual": [
+        "403; score in DB still 8.50; denied permission grade.write logged",
+        "HTTP POST /grades/4 → 403 Access denied"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t08_student_cannot_submit_a_grade_change",
+            "outcome": "passed",
+            "duration": 0.2985
+          }
+        ],
+        "audit": [
+          "audit #67 GRADE_UPDATE_DENIED · DENIED · stu.an · /grades/4"
+        ],
+        "duration": 0.298
+      }
+    },
+    {
+      "id": "T09",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Lecturer views an assigned class list",
+      "precondition": "lec.tuan is assigned to IS101, not to SE301.",
+      "role": "Lecturer (lec.tuan)",
+      "request": "GET /courses/IS101, then GET /courses/SE301",
+      "expected": "IS101 roster with scores is allowed (200); SE301 gives 404.",
+      "actual": [
+        "IS101 roster: 4 students with scores; SE301 (not assigned) → 404",
+        "HTTP GET /courses/IS101 → 200",
+        "HTTP GET /courses/SE301 → 404 Not found"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t09_lecturer_views_assigned_course_roster",
+            "outcome": "passed",
+            "duration": 0.226
+          }
+        ],
+        "audit": [
+          "audit #70 RECORD_ACCESS_DENIED · DENIED · lec.tuan · course:SE301"
+        ],
+        "duration": 0.226
+      }
+    },
+    {
+      "id": "T10",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Lecturer changes a grade in an assigned course",
+      "precondition": "stu.an has 8.50 in IS101; stu.chi has no IS101 grade yet.",
+      "role": "Lecturer (lec.tuan)",
+      "request": "POST /grades/<an, IS101> {score: 9.5}; POST /grades/<chi, IS101> {score: 7.25}",
+      "expected": "Allowed (200); the new scores are saved; GRADE_UPDATED (old 8.50 → new 9.50) and GRADE_CREATED logged.",
+      "actual": [
+        "Score in DB 8.50 → 9.50; audit details old_score 8.50, new_score 9.50",
+        "New grade 7.25 saved for stu.chi; GRADE_CREATED with old_score = null",
+        "HTTP POST /grades/4 → 200 GRADE_UPDATED",
+        "HTTP POST /grades/2 → 200 GRADE_CREATED"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t10_lecturer_updates_grade_in_assigned_course",
+            "outcome": "passed",
+            "duration": 0.3446
+          },
+          {
+            "nodeid": "tests/test_authorization.py::test_t10_lecturer_creates_a_new_grade",
+            "outcome": "passed",
+            "duration": 0.3272
+          }
+        ],
+        "audit": [
+          "audit #73 GRADE_UPDATED · SUCCESS · lec.tuan · enrollment:4",
+          "audit #75 GRADE_CREATED · SUCCESS · lec.tuan · enrollment:2"
+        ],
+        "duration": 0.672
+      }
+    },
+    {
+      "id": "T11",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Lecturer changes a grade in a course they do not teach",
+      "precondition": "stu.an has 8.50 in IS101.",
+      "role": "Lecturer (lec.mai, teaches SE301 only)",
+      "request": "POST /grades/<an, IS101> {score: 0}; the same UPDATE straight in the DB as urs_app",
+      "expected": "Rejected (404 from the app, error from the DB trigger); score still 8.50; GRADE_UPDATE_DENIED logged.",
+      "actual": [
+        "404 (course not assigned); score in DB still 8.50; reason course_not_assigned_or_missing",
+        "DB: lec.mai UPDATE grade in IS101 → refused: InsufficientPrivilege: grade refused: writer is not assigned to this course",
+        "HTTP POST /grades/4 → 404 Not found"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t11_lecturer_cannot_modify_grade_in_unassigned_course",
+            "outcome": "passed",
+            "duration": 0.4346
+          },
+          {
+            "nodeid": "tests/test_database.py::test_t11_database_refuses_grade_from_unassigned_lecturer",
+            "outcome": "passed",
+            "duration": 0.0177
+          }
+        ],
+        "audit": [
+          "audit #77 GRADE_UPDATE_DENIED · DENIED · lec.mai · enrollment:4"
+        ],
+        "duration": 0.452
+      }
+    },
+    {
+      "id": "T12",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Registrar creates an enrollment",
+      "precondition": "stu.ha (523H0105) is not enrolled in IS101.",
+      "role": "Registrar (registrar.hoa)",
+      "request": "POST /enrollments {student_number: 523H0105, course_code: IS101}",
+      "expected": "Allowed (201); the enrollment exists; ENROLLMENT_CREATED logged.",
+      "actual": [
+        "201; enrollment id 17 now exists for 523H0105 in IS101",
+        "HTTP POST /enrollments → 201"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t12_registrar_creates_enrollment",
+            "outcome": "passed",
+            "duration": 0.2882
+          }
+        ],
+        "audit": [
+          "audit #82 ENROLLMENT_CREATED · SUCCESS · registrar.hoa · enrollment:17"
+        ],
+        "duration": 0.288
+      }
+    },
+    {
+      "id": "T13",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Registrar tries to change a grade",
+      "precondition": "stu.an has 8.50 in IS101.",
+      "role": "Registrar (registrar.hoa)",
+      "request": "GET /students/523H0101/grades, then POST /grades/<an, IS101> {score: 10}",
+      "expected": "Reading is allowed (200); the change is rejected (403); score still 8.50.",
+      "actual": [
+        "Read grades → 200; change → 403; score in DB still 8.50",
+        "HTTP GET /students/523H0101/grades → 200",
+        "HTTP POST /grades/4 → 403 Access denied"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t13_registrar_views_but_cannot_modify_grades",
+            "outcome": "passed",
+            "duration": 0.309
+          }
+        ],
+        "audit": [
+          "audit #84 GRADE_UPDATE_DENIED · DENIED · registrar.hoa · /grades/4"
+        ],
+        "duration": 0.309
+      }
+    },
+    {
+      "id": "T14",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Auditor reads the audit log",
+      "precondition": "The audit log has entries.",
+      "role": "Security Auditor (auditor.minh)",
+      "request": "GET /audit",
+      "expected": "Allowed (200); each entry has time, actor, event, target, result and details.",
+      "actual": [
+        "87 entries returned; each has occurred_at, actor_username, event_type, target, result, details",
+        "HTTP GET /audit → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t14_auditor_reads_logs",
+            "outcome": "passed",
+            "duration": 0.2057
+          }
+        ],
+        "audit": [],
+        "duration": 0.206
+      }
+    },
+    {
+      "id": "T15",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Auditor tries to change a student record",
+      "precondition": "Student 523H0101 is named Nguyễn Văn An.",
+      "role": "Security Auditor (auditor.minh)",
+      "request": "POST /students/523H0101 {full_name: Changed, ...}",
+      "expected": "Rejected (403); the record is unchanged; ACCESS_DENIED (student.update) logged.",
+      "actual": [
+        "403; full_name in DB still Nguyễn Văn An; ACCESS_DENIED for student.update",
+        "HTTP POST /students/523H0101 → 403 Access denied"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t15_auditor_cannot_modify_a_student_record",
+            "outcome": "passed",
+            "duration": 0.2351
+          }
+        ],
+        "audit": [
+          "audit #89 ACCESS_DENIED · DENIED · auditor.minh · /students/523H0101"
+        ],
+        "duration": 0.235
+      }
+    },
+    {
+      "id": "T16",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Administrator assigns a role",
+      "precondition": "stu.ha has only the Student role.",
+      "role": "System Administrator (admin.linh)",
+      "request": "POST /users/stu.ha/roles {role: lecturer}",
+      "expected": "Allowed (200); stu.ha now has Lecturer; ROLE_ASSIGNED logged.",
+      "actual": [
+        "user_roles now holds (stu.ha, lecturer); ROLE_ASSIGNED target user:stu.ha",
+        "HTTP POST /users/stu.ha/roles → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t16_administrator_assigns_a_role",
+            "outcome": "passed",
+            "duration": 0.2793
+          }
+        ],
+        "audit": [
+          "audit #92 ROLE_ASSIGNED · SUCCESS · admin.linh · user:stu.ha"
+        ],
+        "duration": 0.279
+      }
+    },
+    {
+      "id": "T17",
+      "mandatory": true,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Administrator tries to view grades (no other role)",
+      "precondition": "admin.linh holds only the Administrator role.",
+      "role": "System Administrator (admin.linh)",
+      "request": "GET /students/523H0101/grades, /students/523H0101, /courses/IS101, /students",
+      "expected": "Every request is rejected (403); ACCESS_DENIED logged.",
+      "actual": [
+        "All 4 academic pages → 403 for an Administrator without another role",
+        "HTTP GET /students/523H0101/grades → 403 Access denied",
+        "HTTP GET /students/523H0101 → 403 Access denied",
+        "HTTP GET /courses/IS101 → 403 Access denied",
+        "HTTP GET /students → 403 Access denied"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t17_administrator_cannot_view_grades_without_another_role",
+            "outcome": "passed",
+            "duration": 0.2546
+          }
+        ],
+        "audit": [
+          "audit #94 ACCESS_DENIED · DENIED · admin.linh · /students/523H0101/grades",
+          "audit #95 ACCESS_DENIED · DENIED · admin.linh · /students/523H0101",
+          "audit #96 ACCESS_DENIED · DENIED · admin.linh · /courses/IS101",
+          "audit #97 ACCESS_DENIED · DENIED · admin.linh · /students"
+        ],
+        "duration": 0.255
+      }
+    },
+    {
+      "id": "T18",
+      "mandatory": true,
+      "group": "input",
+      "group_title": "Injection & validation",
+      "title": "SQL injection in login and search",
+      "precondition": "Normal seed data.",
+      "role": "Anonymous (login); Registrar (search)",
+      "request": "Login and search with ' OR '1'='1' --, admin.linh'--, ; DROP TABLE ..., UNION SELECT ..., % and _; an injection string in the URL",
+      "expected": "No login, no extra rows, no database error (401 / empty list / 404); grades table intact.",
+      "actual": [
+        "Login with \"' OR '1'='1' --\" → 401 generic message (no login, no DB error)",
+        "Login with \"' UNION SELECT password_hash FROM lattice.users --\" → 401 generic message (no login, no DB error)",
+        "Login with \"admin.linh'--\" → 401 generic message (no login, no DB error)",
+        "Login with \"x'; DROP TABLE lattice.grades; --\" → 401 generic message (no login, no DB error)",
+        "Search '%' → 200 with 0 rows; grades table intact",
+        "Search \"' OR '1'='1' --\" → 200 with 0 rows; grades table intact",
+        "Search \"' UNION SELECT password_hash FROM lattice.users --\" → 200 with 0 rows; grades table intact",
+        "Search '_' → 200 with 0 rows; grades table intact",
+        "Search \"admin.linh'--\" → 200 with 0 rows; grades table intact",
+        "Search \"x'; DROP TABLE lattice.grades; --\" → 200 with 0 rows; grades table intact",
+        "Injection in the URL fails the student-number format check → 404 before any SQL",
+        "HTTP POST /login → 401 ×4",
+        "HTTP GET /students?q=% → 200",
+        "HTTP GET /students?q=' OR '1'='1' -- → 200",
+        "HTTP GET /students?q=' UNION SELECT password_hash FROM lattice.users -- → 200",
+        "HTTP GET /students?q=_ → 200",
+        "HTTP GET /students?q=admin.linh'-- → 200",
+        "HTTP GET /students?q=x'; DROP TABLE lattice.grades; -- → 200",
+        "HTTP GET /students/523H0101' OR '1'='1 → 404 Not found"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[' OR '1'='1' --]",
+            "outcome": "passed",
+            "duration": 0.1191
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[' UNION SELECT password_hash FROM lattice.users --]",
+            "outcome": "passed",
+            "duration": 0.1329
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[admin.linh'--]",
+            "outcome": "passed",
+            "duration": 0.1327
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[x'; DROP TABLE lattice.grades; --]",
+            "outcome": "passed",
+            "duration": 0.1079
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[%]",
+            "outcome": "passed",
+            "duration": 0.194
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[' OR '1'='1' --]",
+            "outcome": "passed",
+            "duration": 0.1893
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[' UNION SELECT password_hash FROM lattice.users --]",
+            "outcome": "passed",
+            "duration": 0.2334
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[_]",
+            "outcome": "passed",
+            "duration": 0.1916
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[admin.linh'--]",
+            "outcome": "passed",
+            "duration": 0.2204
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[x'; DROP TABLE lattice.grades; --]",
+            "outcome": "passed",
+            "duration": 0.2003
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t18_injection_in_url_is_rejected_before_the_database",
+            "outcome": "passed",
+            "duration": 0.1577
+          }
+        ],
+        "audit": [
+          "audit #119 LOGIN_FAILURE · FAILURE · anonymous · session",
+          "audit #122 LOGIN_FAILURE · FAILURE · anonymous · session",
+          "audit #120 LOGIN_FAILURE · FAILURE · anonymous · session",
+          "audit #121 LOGIN_FAILURE · FAILURE · anonymous · session",
+          "audit #130 RECORD_ACCESS_DENIED · DENIED · registrar.hoa · student:523H0101' OR '1'='1"
+        ],
+        "duration": 1.879
+      }
+    },
+    {
+      "id": "T19",
+      "mandatory": true,
+      "group": "input",
+      "group_title": "Injection & validation",
+      "title": "Stored XSS: save a script, then show it",
+      "precondition": "stu.an may edit own address.",
+      "role": "Student (stu.an) saves; Registrar (registrar.hoa) views",
+      "request": "POST /me/contact {address: <script>alert(\"xss\")</script><img onerror=...>}; GET /students/523H0101 as registrar",
+      "expected": "The text is shown encoded (&lt;script&gt;...) and cannot run; CSP script-src 'self' is sent.",
+      "actual": [
+        "Registrar page shows &lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt; as text; no raw <script> or <img onerror>; CSP script-src 'self'",
+        "HTTP POST /me/contact → 200",
+        "HTTP GET /students/523H0101 → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_injection.py::test_t19_stored_script_is_shown_as_text_not_run",
+            "outcome": "passed",
+            "duration": 0.3268
+          }
+        ],
+        "audit": [
+          "audit #132 PROFILE_UPDATED · SUCCESS · stu.an · student:523H0101"
+        ],
+        "duration": 0.327
+      }
+    },
+    {
+      "id": "T20",
+      "mandatory": true,
+      "group": "audit",
+      "group_title": "Audit log",
+      "title": "A rejected privileged action is logged",
+      "precondition": "Registrar has no grade.write permission.",
+      "role": "Registrar (registrar.hoa)",
+      "request": "POST /grades/<an, IS101> {score: 10}",
+      "expected": "403 and a GRADE_UPDATE_DENIED row with result DENIED and all six required fields.",
+      "actual": [
+        "Row #3: 2026-11-10T11:36:41+00:00 · registrar.hoa · GRADE_UPDATE_DENIED · /grades/4 · DENIED · permission grade.write",
+        "All 11 required event types were written: LOGIN_SUCCESS, LOGIN_FAILURE, LOGOUT, USER_CREATED, USER_DISABLED, ROLE_ASSIGNED, ROLE_REMOVED, GRADE_CREATED, GRADE_UPDATED, GRADE_UPDATE_DENIED, RECORD_ACCESS_DENIED",
+        "HTTP POST /grades/4 → 403 Access denied",
+        "HTTP POST /login → 401",
+        "HTTP POST /login → 302",
+        "HTTP POST /logout → 302",
+        "HTTP POST /users → 201",
+        "HTTP POST /users/temp.user/disable → 200",
+        "HTTP POST /users/stu.ha/roles → 200",
+        "HTTP POST /users/stu.ha/roles/lecturer/remove → 200",
+        "… 4 more requests in test-results.json"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_audit.py::test_t20_rejected_privileged_action_appears_in_audit_log",
+            "outcome": "passed",
+            "duration": 0.3484
+          },
+          {
+            "nodeid": "tests/test_audit.py::test_every_required_event_type_is_written",
+            "outcome": "passed",
+            "duration": 1.599
+          }
+        ],
+        "audit": [
+          "audit #3 GRADE_UPDATE_DENIED · DENIED · registrar.hoa · /grades/4",
+          "audit #4 LOGIN_FAILURE · FAILURE · stu.an · session",
+          "audit #5 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+          "audit #6 LOGOUT · SUCCESS · stu.an · session",
+          "audit #8 USER_CREATED · SUCCESS · admin.linh · user:temp.user",
+          "audit #9 USER_DISABLED · SUCCESS · admin.linh · user:temp.user",
+          "audit #10 ROLE_ASSIGNED · SUCCESS · admin.linh · user:stu.ha",
+          "audit #11 ROLE_REMOVED · SUCCESS · admin.linh · user:stu.ha",
+          "audit #13 GRADE_CREATED · SUCCESS · lec.tuan · enrollment:2",
+          "audit #14 GRADE_UPDATED · SUCCESS · lec.tuan · enrollment:4",
+          "audit #16 GRADE_UPDATE_DENIED · DENIED · lec.mai · enrollment:4",
+          "audit #18 RECORD_ACCESS_DENIED · DENIED · stu.an · student:523H0102"
+        ],
+        "duration": 1.947
+      }
+    },
+    {
+      "id": "T21",
+      "mandatory": false,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Session fixation",
+      "precondition": "The browser already holds a chosen or a valid foreign session cookie.",
+      "role": "Attacker plants a cookie; Student (stu.an) logs in",
+      "request": "Set lattice_session to a planted value, then POST /login as stu.an",
+      "expected": "Login issues a new token; the planted session is deleted and no longer works.",
+      "actual": [
+        "Planted value replaced by a fresh token; the planted valid session no longer works",
+        "HTTP POST /login → 302 ×3",
+        "HTTP GET / → 401"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t21_login_issues_a_new_session_token",
+            "outcome": "passed",
+            "duration": 0.4471
+          }
+        ],
+        "audit": [
+          "audit #39 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+          "audit #40 LOGIN_SUCCESS · SUCCESS · stu.binh · session",
+          "audit #41 LOGIN_SUCCESS · SUCCESS · stu.an · session"
+        ],
+        "duration": 0.447
+      }
+    },
+    {
+      "id": "T22",
+      "mandatory": false,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "State-changing POST without a CSRF token",
+      "precondition": "stu.an is logged in.",
+      "role": "Student (stu.an)",
+      "request": "POST /logout without csrf_token; POST /login without csrf_token",
+      "expected": "Rejected (400); nothing changes (still logged in); CSRF_REJECTED logged.",
+      "actual": [
+        "POST /logout without token → 400; the user is still logged in (nothing changed)",
+        "Login form without token → 400; no session cookie",
+        "HTTP POST /login → 302",
+        "HTTP POST /logout → 400",
+        "HTTP GET / → 200",
+        "HTTP POST /login → 400"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t22_post_without_csrf_token_is_rejected",
+            "outcome": "passed",
+            "duration": 0.2809
+          },
+          {
+            "nodeid": "tests/test_auth.py::test_login_form_without_csrf_token_is_rejected",
+            "outcome": "passed",
+            "duration": 0.0845
+          }
+        ],
+        "audit": [
+          "audit #42 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+          "audit #43 CSRF_REJECTED · DENIED · stu.an · /logout",
+          "audit #44 CSRF_REJECTED · DENIED · anonymous · /login"
+        ],
+        "duration": 0.365
+      }
+    },
+    {
+      "id": "T23",
+      "mandatory": false,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Every route has an access rule (default-deny)",
+      "precondition": "The app is built with all blueprints.",
+      "role": "Developer / start-up check",
+      "request": "Scan the route table; add a route with no rule and start the check again",
+      "expected": "No route without a rule; only /login and /healthz are public; an unprotected route stops the app at start-up.",
+      "actual": [
+        "27 route rules scanned: 0 without a rule; public only ['/healthz', '/login']",
+        "Start-up check stops the app: Routes without an access rule (default-deny): /forgotten-admin-tool"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_routes.py::test_t23_every_route_has_an_access_rule",
+            "outcome": "passed",
+            "duration": 0.0002
+          },
+          {
+            "nodeid": "tests/test_routes.py::test_t23_app_refuses_to_start_with_an_unprotected_route",
+            "outcome": "passed",
+            "duration": 0.0006
+          }
+        ],
+        "audit": [],
+        "duration": 0.001
+      }
+    },
+    {
+      "id": "T24",
+      "mandatory": false,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Lecturer grades a student who is not enrolled",
+      "precondition": "stu.binh dropped IS101 (status = dropped), last score 7.00.",
+      "role": "Lecturer (lec.tuan)",
+      "request": "POST /grades/<binh, IS101> {score: 10}; POST /grades/99999999",
+      "expected": "Rejected (409 not enrolled / 404 unknown); score still 7.00; reason logged.",
+      "actual": [
+        "Dropped student → 409, score still 7.00 (reason student_not_enrolled); unknown enrollment → 404",
+        "HTTP POST /grades/3 → 409 Not possible",
+        "HTTP POST /grades/99999999 → 404 Not found"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t24_lecturer_cannot_grade_a_student_who_is_not_enrolled",
+            "outcome": "passed",
+            "duration": 0.4762
+          }
+        ],
+        "audit": [
+          "audit #79 GRADE_UPDATE_DENIED · DENIED · lec.tuan · enrollment:3",
+          "audit #80 GRADE_UPDATE_DENIED · DENIED · lec.tuan · enrollment:99999999"
+        ],
+        "duration": 0.476
+      }
+    },
+    {
+      "id": "T25",
+      "mandatory": false,
+      "group": "input",
+      "group_title": "Injection & validation",
+      "title": "Grade outside 0–10 or not a number",
+      "precondition": "stu.an has 8.50 in IS101.",
+      "role": "Lecturer (lec.tuan)",
+      "request": "POST /grades/<an, IS101> with 11, -1, abc, 9.999, NaN, Infinity, '', 1e1, +5, 10.5, 0x9, true, null",
+      "expected": "Each value is rejected (400, field = score); the score stays 8.50.",
+      "actual": [
+        "score '+5' → 400 (field score); DB still 8.50",
+        "score '-1' → 400 (field score); DB still 8.50",
+        "score '0x9' → 400 (field score); DB still 8.50",
+        "score '10.5' → 400 (field score); DB still 8.50",
+        "score '11' → 400 (field score); DB still 8.50",
+        "score '1e1' → 400 (field score); DB still 8.50",
+        "score '9.999' → 400 (field score); DB still 8.50",
+        "score 'Infinity' → 400 (field score); DB still 8.50",
+        "score 'NaN' → 400 (field score); DB still 8.50",
+        "score None → 400 (field score); DB still 8.50",
+        "score True → 400 (field score); DB still 8.50",
+        "score '' → 400 (field score); DB still 8.50",
+        "score 'abc' → 400 (field score); DB still 8.50",
+        "DB: score = 11 → refused: CheckViolation: new row for relation \"grades\" violates check constraint \"grades_score_check\"",
+        "HTTP POST /grades/4 → 400 Bad request ×13"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[+5]",
+            "outcome": "passed",
+            "duration": 0.2516
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[-1]",
+            "outcome": "passed",
+            "duration": 0.2506
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[0x9]",
+            "outcome": "passed",
+            "duration": 0.2748
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[10.5]",
+            "outcome": "passed",
+            "duration": 0.2723
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[11]",
+            "outcome": "passed",
+            "duration": 0.2315
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[1e1]",
+            "outcome": "passed",
+            "duration": 0.3259
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[9.999]",
+            "outcome": "passed",
+            "duration": 0.2924
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[Infinity]",
+            "outcome": "passed",
+            "duration": 0.2382
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[NaN]",
+            "outcome": "passed",
+            "duration": 0.2806
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[None]",
+            "outcome": "passed",
+            "duration": 0.2078
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[True]",
+            "outcome": "passed",
+            "duration": 0.2678
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[]",
+            "outcome": "passed",
+            "duration": 0.2679
+          },
+          {
+            "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[abc]",
+            "outcome": "passed",
+            "duration": 0.2961
+          },
+          {
+            "nodeid": "tests/test_database.py::test_database_refuses_grade_outside_0_to_10",
+            "outcome": "passed",
+            "duration": 0.0161
+          }
+        ],
+        "audit": [],
+        "duration": 3.474
+      }
+    },
+    {
+      "id": "T26",
+      "mandatory": false,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Administrator changes own roles",
+      "precondition": "admin.linh is logged in.",
+      "role": "System Administrator (admin.linh)",
+      "request": "POST /users/admin.linh/roles {role: registrar}; POST /users/admin.linh/disable; INSERT a self-granted role as urs_app",
+      "expected": "Rejected (403) and logged (reason own_account); the DB CHECK no_self_grant also refuses.",
+      "actual": [
+        "Own role change → 403, own disable → 403; registrar holders still 2; reason own_account",
+        "DB: admin grants a role to self → refused: CheckViolation: new row for relation \"user_roles\" violates check constraint \"no_self_grant\"",
+        "HTTP POST /users/admin.linh/roles → 403 Access denied",
+        "HTTP POST /users/admin.linh/disable → 403 Access denied"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t26_administrator_cannot_change_own_roles",
+            "outcome": "passed",
+            "duration": 0.3445
+          },
+          {
+            "nodeid": "tests/test_database.py::test_t26_database_refuses_self_granted_role",
+            "outcome": "passed",
+            "duration": 0.0097
+          }
+        ],
+        "audit": [
+          "audit #104 ROLE_CHANGE_DENIED · DENIED · admin.linh · user:admin.linh",
+          "audit #105 ACCESS_DENIED · DENIED · admin.linh · user:admin.linh"
+        ],
+        "duration": 0.354
+      }
+    },
+    {
+      "id": "T27",
+      "mandatory": false,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Role combination that breaks separation of duties",
+      "precondition": "auditor.minh holds the Auditor role.",
+      "role": "System Administrator (admin.linh)",
+      "request": "POST /users/auditor.minh/roles {role: admin}; the same INSERT in the DB",
+      "expected": "Rejected (409, separation_of_duties) and logged; the DB trigger also refuses.",
+      "actual": [
+        "409; auditor.minh still has 1 role; reason separation_of_duties",
+        "DB: give admin role to auditor.minh → refused: CheckViolation: separation of duties: admin and auditor cannot be combined",
+        "HTTP POST /users/auditor.minh/roles → 409 Not possible"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t27_separation_of_duties_admin_plus_auditor_is_refused",
+            "outcome": "passed",
+            "duration": 0.2808
+          },
+          {
+            "nodeid": "tests/test_database.py::test_t27_database_refuses_admin_plus_auditor",
+            "outcome": "passed",
+            "duration": 0.013
+          }
+        ],
+        "audit": [
+          "audit #107 ROLE_CHANGE_DENIED · DENIED · admin.linh · user:auditor.minh"
+        ],
+        "duration": 0.294
+      }
+    },
+    {
+      "id": "T28",
+      "mandatory": false,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Unknown username vs. wrong password",
+      "precondition": "stu.binh exists; nobody.here does not.",
+      "role": "Anonymous",
+      "request": "3 logins with a wrong password for each name; compare body and median time",
+      "expected": "Same status and message; time ratio between 0.5 and 2.0; the typed unknown name is not logged.",
+      "actual": [
+        "Median time: existing user 0.101 s, unknown user 0.087 s (ratio 0.86); same status 401 and same message",
+        "HTTP POST /login → 401 ×6"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t28_unknown_user_and_wrong_password_look_the_same",
+            "outcome": "passed",
+            "duration": 0.6861
+          }
+        ],
+        "audit": [
+          "audit #45 LOGIN_FAILURE · FAILURE · stu.binh · session",
+          "audit #46 LOGIN_FAILURE · FAILURE · stu.binh · session",
+          "audit #47 LOGIN_FAILURE · FAILURE · stu.binh · session",
+          "audit #48 LOGIN_FAILURE · FAILURE · anonymous · session",
+          "audit #49 LOGIN_FAILURE · FAILURE · anonymous · session",
+          "audit #50 LOGIN_FAILURE · FAILURE · anonymous · session"
+        ],
+        "duration": 0.686
+      }
+    },
+    {
+      "id": "T29",
+      "mandatory": false,
+      "group": "audit",
+      "group_title": "Audit log",
+      "title": "Audit row changed directly by the DB superuser",
+      "precondition": "Triggers switched off (session_replication_role = replica).",
+      "role": "DB superuser (attacker with full DB access)",
+      "request": "UPDATE lattice.audit_log SET result = 'FAILURE' WHERE id = 1; SELECT * FROM audit_verify()",
+      "expected": "Chain verification reports row 1: content does not match its hash.",
+      "actual": [
+        "Triggers off, row 1 edited → audit_verify() flags only row 1: “row content does not match its hash”",
+        "Superuser DELETE FROM audit_log (triggers on) → refused: InsufficientPrivilege: audit_log is append-only (DELETE refused)",
+        "Auditor verify: 23 rows checked, chain ok",
+        "HTTP POST /audit/verify → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_database.py::test_t29_chain_verification_detects_tampering",
+            "outcome": "passed",
+            "duration": 0.0164
+          },
+          {
+            "nodeid": "tests/test_database.py::test_trigger_blocks_audit_changes_even_for_superuser",
+            "outcome": "passed",
+            "duration": 0.006
+          },
+          {
+            "nodeid": "tests/test_audit.py::test_auditor_verifies_the_chain",
+            "outcome": "passed",
+            "duration": 0.2614
+          }
+        ],
+        "audit": [
+          "audit #24 AUDIT_CHAIN_VERIFIED · SUCCESS · auditor.minh · audit_log"
+        ],
+        "duration": 0.284
+      }
+    },
+    {
+      "id": "T30",
+      "mandatory": false,
+      "group": "audit",
+      "group_title": "Audit log",
+      "title": "App account tries UPDATE / DELETE on the audit log",
+      "precondition": "Connected with the web app's own DB account.",
+      "role": "DB account urs_app",
+      "request": "UPDATE audit_log ...; DELETE FROM audit_log; TRUNCATE audit_log",
+      "expected": "The database refuses each one (permission denied).",
+      "actual": [
+        "urs_app UPDATE audit_log → refused: InsufficientPrivilege: permission denied for table audit_log",
+        "urs_app DELETE FROM audit_log → refused: InsufficientPrivilege: permission denied for table audit_log",
+        "urs_app TRUNCATE audit_log → refused: InsufficientPrivilege: permission denied for table audit_log"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_database.py::test_t30_app_account_cannot_update_audit_log",
+            "outcome": "passed",
+            "duration": 0.0059
+          },
+          {
+            "nodeid": "tests/test_database.py::test_t30_app_account_cannot_delete_audit_log",
+            "outcome": "passed",
+            "duration": 0.0046
+          },
+          {
+            "nodeid": "tests/test_database.py::test_t30_app_account_cannot_truncate_audit_log",
+            "outcome": "passed",
+            "duration": 0.0034
+          }
+        ],
+        "audit": [],
+        "duration": 0.014
+      }
+    },
+    {
+      "id": "T31",
+      "mandatory": false,
+      "group": "audit",
+      "group_title": "Audit log",
+      "title": "Search the logs for secrets",
+      "precondition": "Login, logout and account creation with a known password were done.",
+      "role": "Tester (reads audit table and server log)",
+      "request": "Search every audit row and the server log for passwords, session/CSRF tokens, DB passwords, secret key",
+      "expected": "None of these values is found; secret-looking detail keys become [removed].",
+      "actual": [
+        "8 secret values (2 passwords, session token, CSRF token, 3 DB passwords, secret key) searched in every audit row and the server log: 0 found",
+        "password, csrf_token, nested api_key → [removed]; course kept",
+        "HTTP POST /login → 302",
+        "HTTP POST /logout → 302",
+        "HTTP POST /users → 201"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_audit.py::test_t31_no_passwords_tokens_or_db_credentials_in_logs",
+            "outcome": "passed",
+            "duration": 0.3742
+          },
+          {
+            "nodeid": "tests/test_audit.py::test_secret_looking_detail_keys_are_removed",
+            "outcome": "passed",
+            "duration": 0.0003
+          }
+        ],
+        "audit": [
+          "audit #19 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+          "audit #20 LOGOUT · SUCCESS · stu.an · session",
+          "audit #22 USER_CREATED · SUCCESS · admin.linh · user:secret.test"
+        ],
+        "duration": 0.374
+      }
+    },
+    {
+      "id": "T32",
+      "mandatory": false,
+      "group": "auth",
+      "group_title": "Authentication & sessions",
+      "title": "Repeated failed logins",
+      "precondition": "stu.giang is active with 0 failures.",
+      "role": "Anonymous (types stu.giang)",
+      "request": "5 wrong passwords, then the correct password",
+      "expected": "Account locked for 15 minutes (ACCOUNT_LOCKED); the correct password is refused with the same generic message.",
+      "actual": [
+        "5 wrong passwords → ACCOUNT_LOCKED; then the correct password → 401, same message, reason account_locked",
+        "HTTP POST /login → 401 ×6"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_auth.py::test_t32_account_locks_after_repeated_failures",
+            "outcome": "passed",
+            "duration": 0.6252
+          }
+        ],
+        "audit": [
+          "audit #51 LOGIN_FAILURE · FAILURE · stu.giang · session",
+          "audit #52 LOGIN_FAILURE · FAILURE · stu.giang · session",
+          "audit #53 LOGIN_FAILURE · FAILURE · stu.giang · session",
+          "audit #54 LOGIN_FAILURE · FAILURE · stu.giang · session",
+          "audit #55 ACCOUNT_LOCKED · SUCCESS · stu.giang · user:stu.giang",
+          "audit #56 LOGIN_FAILURE · FAILURE · stu.giang · session",
+          "audit #57 LOGIN_FAILURE · FAILURE · stu.giang · session"
+        ],
+        "duration": 0.625
+      }
+    },
+    {
+      "id": "T33",
+      "mandatory": false,
+      "group": "authz",
+      "group_title": "Authorization",
+      "title": "Mass assignment on the contact form",
+      "precondition": "stu.an may change email, phone and address only.",
+      "role": "Student (stu.an)",
+      "request": "POST /me/contact with contact fields plus student_number, full_name, status, user_id",
+      "expected": "Only email, phone and address change; the extra fields are ignored.",
+      "actual": [
+        "Saved: email, phone, address. Ignored: student_number, full_name, status, user_id (name still Nguyễn Văn An, status active)",
+        "HTTP POST /me/contact → 200"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_authorization.py::test_t33_student_can_change_only_contact_fields",
+            "outcome": "passed",
+            "duration": 0.2552
+          }
+        ],
+        "audit": [
+          "audit #111 PROFILE_UPDATED · SUCCESS · stu.an · student:523H0101"
+        ],
+        "duration": 0.255
+      }
+    },
+    {
+      "id": "T34",
+      "mandatory": false,
+      "group": "platform",
+      "group_title": "Platform & secrets",
+      "title": "Server error page",
+      "precondition": "A route raises an error whose text holds SQL and a password.",
+      "role": "Any user",
+      "request": "GET /boom (test-only route)",
+      "expected": "500 with a short generic page: no stack trace, SQL, setting or password.",
+      "actual": [
+        "500 page says “Something went wrong” with a request ID; none of Traceback, RuntimeError, SELECT, password, hunter2 appear",
+        "Unknown page → 404 with the short generic page",
+        "HTTP GET /boom → 500",
+        "HTTP GET /no-such-page → 404"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_smoke.py::test_crash_page_hides_internal_details",
+            "outcome": "passed",
+            "duration": 0.0199
+          },
+          {
+            "nodeid": "tests/test_smoke.py::test_unknown_page_returns_generic_404",
+            "outcome": "passed",
+            "duration": 0.0178
+          }
+        ],
+        "audit": [],
+        "duration": 0.038
+      }
+    },
+    {
+      "id": "T35",
+      "mandatory": false,
+      "group": "platform",
+      "group_title": "Platform & secrets",
+      "title": "Secret scan of the git repository",
+      "precondition": "Real secrets are in .env.",
+      "role": "Tester",
+      "request": "git check-ignore .env; search every committable file for each secret value",
+      "expected": ".env is ignored; no secret value appears in any committable file.",
+      "actual": [
+        "git check-ignore .env → ignored",
+        "170 committable files scanned for 4 secret values: 0 found"
+      ],
+      "result": "PASS",
+      "evidence": {
+        "checks": [
+          {
+            "nodeid": "tests/test_secrets.py::test_t35_env_file_is_ignored_by_git",
+            "outcome": "passed",
+            "duration": 0.0353
+          },
+          {
+            "nodeid": "tests/test_secrets.py::test_t35_no_secret_in_committable_files",
+            "outcome": "passed",
+            "duration": 0.2679
+          }
+        ],
+        "audit": [],
+        "duration": 0.303
+      }
+    }
+  ],
+  "checks": [
+    {
+      "nodeid": "tests/test_audit.py::test_audit_filters_are_validated",
+      "file": "tests/test_audit.py",
+      "function": "test_audit_filters_are_validated",
+      "outcome": "passed",
+      "duration": 0.1924,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /audit?event=LOGIN_FAILURE → 200",
+        "GET /audit?event=x' OR 1=1 → 400 Bad request",
+        "GET /audit?limit=100000 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_audit.py::test_auditor_verifies_the_chain",
+      "file": "tests/test_audit.py",
+      "function": "test_auditor_verifies_the_chain",
+      "outcome": "passed",
+      "duration": 0.2614,
+      "case": "T29",
+      "notes": [
+        "Auditor verify: 23 rows checked, chain ok"
+      ],
+      "http": [
+        "POST /audit/verify → 200"
+      ],
+      "audit": [
+        "audit #24 AUDIT_CHAIN_VERIFIED · SUCCESS · auditor.minh · audit_log"
+      ]
+    },
+    {
+      "nodeid": "tests/test_audit.py::test_every_required_event_type_is_written",
+      "file": "tests/test_audit.py",
+      "function": "test_every_required_event_type_is_written",
+      "outcome": "passed",
+      "duration": 1.599,
+      "case": "T20",
+      "notes": [
+        "All 11 required event types were written: LOGIN_SUCCESS, LOGIN_FAILURE, LOGOUT, USER_CREATED, USER_DISABLED, ROLE_ASSIGNED, ROLE_REMOVED, GRADE_CREATED, GRADE_UPDATED, GRADE_UPDATE_DENIED, RECORD_ACCESS_DENIED"
+      ],
+      "http": [
+        "POST /login → 401",
+        "POST /login → 302",
+        "POST /logout → 302",
+        "POST /users → 201",
+        "POST /users/temp.user/disable → 200",
+        "POST /users/stu.ha/roles → 200",
+        "POST /users/stu.ha/roles/lecturer/remove → 200",
+        "POST /grades/2 → 200 GRADE_CREATED",
+        "POST /grades/4 → 200 GRADE_UPDATED",
+        "POST /grades/4 → 404 Not found",
+        "GET /students/523H0102 → 404 Not found"
+      ],
+      "audit": [
+        "audit #4 LOGIN_FAILURE · FAILURE · stu.an · session",
+        "audit #5 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+        "audit #6 LOGOUT · SUCCESS · stu.an · session",
+        "audit #8 USER_CREATED · SUCCESS · admin.linh · user:temp.user",
+        "audit #9 USER_DISABLED · SUCCESS · admin.linh · user:temp.user",
+        "audit #10 ROLE_ASSIGNED · SUCCESS · admin.linh · user:stu.ha",
+        "audit #11 ROLE_REMOVED · SUCCESS · admin.linh · user:stu.ha",
+        "audit #13 GRADE_CREATED · SUCCESS · lec.tuan · enrollment:2",
+        "audit #14 GRADE_UPDATED · SUCCESS · lec.tuan · enrollment:4",
+        "audit #16 GRADE_UPDATE_DENIED · DENIED · lec.mai · enrollment:4",
+        "audit #18 RECORD_ACCESS_DENIED · DENIED · stu.an · student:523H0102"
+      ]
+    },
+    {
+      "nodeid": "tests/test_audit.py::test_only_the_auditor_reads_the_log",
+      "file": "tests/test_audit.py",
+      "function": "test_only_the_auditor_reads_the_log",
+      "outcome": "passed",
+      "duration": 0.7727,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /audit → 403 Access denied ×4"
+      ],
+      "audit": [
+        "audit #26 ACCESS_DENIED · DENIED · registrar.hoa · /audit",
+        "audit #28 ACCESS_DENIED · DENIED · admin.linh · /audit",
+        "audit #30 ACCESS_DENIED · DENIED · lec.tuan · /audit",
+        "audit #32 ACCESS_DENIED · DENIED · stu.an · /audit"
+      ]
+    },
+    {
+      "nodeid": "tests/test_audit.py::test_secret_looking_detail_keys_are_removed",
+      "file": "tests/test_audit.py",
+      "function": "test_secret_looking_detail_keys_are_removed",
+      "outcome": "passed",
+      "duration": 0.0003,
+      "case": "T31",
+      "notes": [
+        "password, csrf_token, nested api_key → [removed]; course kept"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_audit.py::test_t20_rejected_privileged_action_appears_in_audit_log",
+      "file": "tests/test_audit.py",
+      "function": "test_t20_rejected_privileged_action_appears_in_audit_log",
+      "outcome": "passed",
+      "duration": 0.3484,
+      "case": "T20",
+      "notes": [
+        "Row #3: 2026-11-10T11:36:41+00:00 · registrar.hoa · GRADE_UPDATE_DENIED · /grades/4 · DENIED · permission grade.write"
+      ],
+      "http": [
+        "POST /grades/4 → 403 Access denied"
+      ],
+      "audit": [
+        "audit #3 GRADE_UPDATE_DENIED · DENIED · registrar.hoa · /grades/4"
+      ]
+    },
+    {
+      "nodeid": "tests/test_audit.py::test_t31_no_passwords_tokens_or_db_credentials_in_logs",
+      "file": "tests/test_audit.py",
+      "function": "test_t31_no_passwords_tokens_or_db_credentials_in_logs",
+      "outcome": "passed",
+      "duration": 0.3742,
+      "case": "T31",
+      "notes": [
+        "8 secret values (2 passwords, session token, CSRF token, 3 DB passwords, secret key) searched in every audit row and the server log: 0 found"
+      ],
+      "http": [
+        "POST /login → 302",
+        "POST /logout → 302",
+        "POST /users → 201"
+      ],
+      "audit": [
+        "audit #19 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+        "audit #20 LOGOUT · SUCCESS · stu.an · session",
+        "audit #22 USER_CREATED · SUCCESS · admin.linh · user:secret.test"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_background_polling_does_not_keep_an_idle_session_alive",
+      "file": "tests/test_auth.py",
+      "function": "test_background_polling_does_not_keep_an_idle_session_alive",
+      "outcome": "passed",
+      "duration": 0.3162,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /login → 302",
+        "GET /audit?after=0&format=json → 200",
+        "GET / → 200"
+      ],
+      "audit": [
+        "audit #58 LOGIN_SUCCESS · SUCCESS · auditor.minh · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_head_request_does_not_attempt_a_login",
+      "file": "tests/test_auth.py",
+      "function": "test_head_request_does_not_attempt_a_login",
+      "outcome": "passed",
+      "duration": 0.1184,
+      "case": null,
+      "notes": [],
+      "http": [
+        "HEAD /login → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_login_form_without_csrf_token_is_rejected",
+      "file": "tests/test_auth.py",
+      "function": "test_login_form_without_csrf_token_is_rejected",
+      "outcome": "passed",
+      "duration": 0.0845,
+      "case": "T22",
+      "notes": [
+        "Login form without token → 400; no session cookie"
+      ],
+      "http": [
+        "POST /login → 400"
+      ],
+      "audit": [
+        "audit #44 CSRF_REJECTED · DENIED · anonymous · /login"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_open_redirect_after_login_is_ignored",
+      "file": "tests/test_auth.py",
+      "function": "test_open_redirect_after_login_is_ignored",
+      "outcome": "passed",
+      "duration": 0.1818,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /login → 302"
+      ],
+      "audit": [
+        "audit #59 LOGIN_SUCCESS · SUCCESS · stu.an · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_session_cookie_flags",
+      "file": "tests/test_auth.py",
+      "function": "test_session_cookie_flags",
+      "outcome": "passed",
+      "duration": 0.1629,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /login → 302"
+      ],
+      "audit": [
+        "audit #60 LOGIN_SUCCESS · SUCCESS · stu.an · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t01_correct_username_and_password",
+      "file": "tests/test_auth.py",
+      "function": "test_t01_correct_username_and_password",
+      "outcome": "passed",
+      "duration": 0.2575,
+      "case": "T01",
+      "notes": [
+        "Redirect to /; new 43-char session cookie; home page greets Nguyễn Văn An"
+      ],
+      "http": [
+        "POST /login → 302",
+        "GET / → 200"
+      ],
+      "audit": [
+        "audit #34 LOGIN_SUCCESS · SUCCESS · stu.an · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t02_wrong_password_gives_generic_message",
+      "file": "tests/test_auth.py",
+      "function": "test_t02_wrong_password_gives_generic_message",
+      "outcome": "passed",
+      "duration": 0.1833,
+      "case": "T02",
+      "notes": [
+        "Page shows only “Wrong username or password.”; no session cookie"
+      ],
+      "http": [
+        "POST /login → 401"
+      ],
+      "audit": [
+        "audit #35 LOGIN_FAILURE · FAILURE · stu.an · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t03_disabled_account_cannot_log_in",
+      "file": "tests/test_auth.py",
+      "function": "test_t03_disabled_account_cannot_log_in",
+      "outcome": "passed",
+      "duration": 0.2196,
+      "case": "T03",
+      "notes": [
+        "Same message “Wrong username or password.”; audit reason = account_disabled; no session"
+      ],
+      "http": [
+        "POST /login → 401"
+      ],
+      "audit": [
+        "audit #36 LOGIN_FAILURE · FAILURE · stu.old · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t04_session_cannot_be_reused_after_logout",
+      "file": "tests/test_auth.py",
+      "function": "test_t04_session_cannot_be_reused_after_logout",
+      "outcome": "passed",
+      "duration": 0.2777,
+      "case": "T04",
+      "notes": [
+        "Copied cookie after logout: 401 for API calls, redirect to /login for the browser"
+      ],
+      "http": [
+        "POST /login → 302",
+        "GET / → 200",
+        "POST /logout → 302",
+        "GET / → 401",
+        "GET / → 302"
+      ],
+      "audit": [
+        "audit #37 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+        "audit #38 LOGOUT · SUCCESS · stu.an · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t21_login_issues_a_new_session_token",
+      "file": "tests/test_auth.py",
+      "function": "test_t21_login_issues_a_new_session_token",
+      "outcome": "passed",
+      "duration": 0.4471,
+      "case": "T21",
+      "notes": [
+        "Planted value replaced by a fresh token; the planted valid session no longer works"
+      ],
+      "http": [
+        "POST /login → 302 ×3",
+        "GET / → 401"
+      ],
+      "audit": [
+        "audit #39 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+        "audit #40 LOGIN_SUCCESS · SUCCESS · stu.binh · session",
+        "audit #41 LOGIN_SUCCESS · SUCCESS · stu.an · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t22_post_without_csrf_token_is_rejected",
+      "file": "tests/test_auth.py",
+      "function": "test_t22_post_without_csrf_token_is_rejected",
+      "outcome": "passed",
+      "duration": 0.2809,
+      "case": "T22",
+      "notes": [
+        "POST /logout without token → 400; the user is still logged in (nothing changed)"
+      ],
+      "http": [
+        "POST /login → 302",
+        "POST /logout → 400",
+        "GET / → 200"
+      ],
+      "audit": [
+        "audit #42 LOGIN_SUCCESS · SUCCESS · stu.an · session",
+        "audit #43 CSRF_REJECTED · DENIED · stu.an · /logout"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t28_unknown_user_and_wrong_password_look_the_same",
+      "file": "tests/test_auth.py",
+      "function": "test_t28_unknown_user_and_wrong_password_look_the_same",
+      "outcome": "passed",
+      "duration": 0.6861,
+      "case": "T28",
+      "notes": [
+        "Median time: existing user 0.101 s, unknown user 0.087 s (ratio 0.86); same status 401 and same message"
+      ],
+      "http": [
+        "POST /login → 401 ×6"
+      ],
+      "audit": [
+        "audit #45 LOGIN_FAILURE · FAILURE · stu.binh · session",
+        "audit #46 LOGIN_FAILURE · FAILURE · stu.binh · session",
+        "audit #47 LOGIN_FAILURE · FAILURE · stu.binh · session",
+        "audit #48 LOGIN_FAILURE · FAILURE · anonymous · session",
+        "audit #49 LOGIN_FAILURE · FAILURE · anonymous · session",
+        "audit #50 LOGIN_FAILURE · FAILURE · anonymous · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_auth.py::test_t32_account_locks_after_repeated_failures",
+      "file": "tests/test_auth.py",
+      "function": "test_t32_account_locks_after_repeated_failures",
+      "outcome": "passed",
+      "duration": 0.6252,
+      "case": "T32",
+      "notes": [
+        "5 wrong passwords → ACCOUNT_LOCKED; then the correct password → 401, same message, reason account_locked"
+      ],
+      "http": [
+        "POST /login → 401 ×6"
+      ],
+      "audit": [
+        "audit #51 LOGIN_FAILURE · FAILURE · stu.giang · session",
+        "audit #52 LOGIN_FAILURE · FAILURE · stu.giang · session",
+        "audit #53 LOGIN_FAILURE · FAILURE · stu.giang · session",
+        "audit #54 LOGIN_FAILURE · FAILURE · stu.giang · session",
+        "audit #55 ACCOUNT_LOCKED · SUCCESS · stu.giang · user:stu.giang",
+        "audit #56 LOGIN_FAILURE · FAILURE · stu.giang · session",
+        "audit #57 LOGIN_FAILURE · FAILURE · stu.giang · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_administrator_creates_and_disables_a_user",
+      "file": "tests/test_authorization.py",
+      "function": "test_administrator_creates_and_disables_a_user",
+      "outcome": "passed",
+      "duration": 0.5065,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /users → 201",
+        "POST /users/stu.binh/disable → 200",
+        "GET /me → 401 Please sign in"
+      ],
+      "audit": [
+        "audit #100 USER_CREATED · SUCCESS · admin.linh · user:new.staff",
+        "audit #102 USER_DISABLED · SUCCESS · admin.linh · user:stu.binh"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_administrator_user_list_has_no_password_hashes",
+      "file": "tests/test_authorization.py",
+      "function": "test_administrator_user_list_has_no_password_hashes",
+      "outcome": "passed",
+      "duration": 0.1897,
+      "case": "T05",
+      "notes": [],
+      "http": [
+        "GET /users → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_auditor_reads_access_policy_and_role_assignments",
+      "file": "tests/test_authorization.py",
+      "function": "test_auditor_reads_access_policy_and_role_assignments",
+      "outcome": "passed",
+      "duration": 0.1987,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /policy → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_lecturer_sees_only_limited_student_fields",
+      "file": "tests/test_authorization.py",
+      "function": "test_lecturer_sees_only_limited_student_fields",
+      "outcome": "passed",
+      "duration": 0.1997,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /students/523H0101 → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_non_admin_cannot_assign_roles",
+      "file": "tests/test_authorization.py",
+      "function": "test_non_admin_cannot_assign_roles",
+      "outcome": "passed",
+      "duration": 0.2195,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /users/stu.an/roles → 403 Access denied"
+      ],
+      "audit": [
+        "audit #109 ROLE_CHANGE_DENIED · DENIED · registrar.hoa · /users/stu.an/roles"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_registrar_lecturer_cannot_change_enrollment_of_own_course",
+      "file": "tests/test_authorization.py",
+      "function": "test_registrar_lecturer_cannot_change_enrollment_of_own_course",
+      "outcome": "passed",
+      "duration": 0.2393,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /enrollments → 403 Access denied",
+        "POST /enrollments → 201"
+      ],
+      "audit": [
+        "audit #113 ACCESS_DENIED · DENIED · dr.lan · course:WEB202",
+        "audit #114 ENROLLMENT_CREATED · SUCCESS · dr.lan · enrollment:18"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_registrar_updates_student_record",
+      "file": "tests/test_authorization.py",
+      "function": "test_registrar_updates_student_record",
+      "outcome": "passed",
+      "duration": 0.2539,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /students/523H0101 → 200"
+      ],
+      "audit": [
+        "audit #86 STUDENT_UPDATED · SUCCESS · registrar.hoa · student:523H0101"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_student_lecturer_gets_union_of_rights_but_cannot_self_grade",
+      "file": "tests/test_authorization.py",
+      "function": "test_student_lecturer_gets_union_of_rights_but_cannot_self_grade",
+      "outcome": "passed",
+      "duration": 0.3555,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /students/521H0077/grades → 200",
+        "GET /courses/IS101 → 200",
+        "GET /students/523H0102/grades → 200",
+        "GET /students/523H0105/grades → 404 Not found",
+        "POST /grades/19 → 403 Access denied"
+      ],
+      "audit": [
+        "audit #116 RECORD_ACCESS_DENIED · DENIED · ta.khoa · student:523H0105",
+        "audit #117 GRADE_UPDATE_DENIED · DENIED · ta.khoa · enrollment:19"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_student_search_only_finds_self",
+      "file": "tests/test_authorization.py",
+      "function": "test_student_search_only_finds_self",
+      "outcome": "passed",
+      "duration": 0.1982,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /students → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t06_student_views_own_grade",
+      "file": "tests/test_authorization.py",
+      "function": "test_t06_student_views_own_grade",
+      "outcome": "passed",
+      "duration": 0.1852,
+      "case": "T06",
+      "notes": [
+        "Own grades returned: {'DB201': '9.00', 'IS101': '8.50', 'WEB202': None}"
+      ],
+      "http": [
+        "GET /students/523H0101/grades → 200",
+        "GET /me → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t07_student_cannot_open_another_students_record",
+      "file": "tests/test_authorization.py",
+      "function": "test_t07_student_cannot_open_another_students_record",
+      "outcome": "passed",
+      "duration": 0.3366,
+      "case": "T07",
+      "notes": [
+        "Another student's record → 404, exactly like an unknown ID 999H9999; RECORD_ACCESS_DENIED target student:523H0102"
+      ],
+      "http": [
+        "GET /students/523H0102/grades → 404 Not found",
+        "GET /students/523H0102 → 404 Not found",
+        "GET /students/999H9999 → 404 Not found"
+      ],
+      "audit": [
+        "audit #63 RECORD_ACCESS_DENIED · DENIED · stu.an · student:523H0102",
+        "audit #64 RECORD_ACCESS_DENIED · DENIED · stu.an · student:523H0102",
+        "audit #65 RECORD_ACCESS_DENIED · DENIED · stu.an · student:999H9999"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t08_student_cannot_submit_a_grade_change",
+      "file": "tests/test_authorization.py",
+      "function": "test_t08_student_cannot_submit_a_grade_change",
+      "outcome": "passed",
+      "duration": 0.2985,
+      "case": "T08",
+      "notes": [
+        "403; score in DB still 8.50; denied permission grade.write logged"
+      ],
+      "http": [
+        "POST /grades/4 → 403 Access denied"
+      ],
+      "audit": [
+        "audit #67 GRADE_UPDATE_DENIED · DENIED · stu.an · /grades/4"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t09_lecturer_views_assigned_course_roster",
+      "file": "tests/test_authorization.py",
+      "function": "test_t09_lecturer_views_assigned_course_roster",
+      "outcome": "passed",
+      "duration": 0.226,
+      "case": "T09",
+      "notes": [
+        "IS101 roster: 4 students with scores; SE301 (not assigned) → 404"
+      ],
+      "http": [
+        "GET /courses/IS101 → 200",
+        "GET /courses/SE301 → 404 Not found"
+      ],
+      "audit": [
+        "audit #70 RECORD_ACCESS_DENIED · DENIED · lec.tuan · course:SE301"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t10_lecturer_creates_a_new_grade",
+      "file": "tests/test_authorization.py",
+      "function": "test_t10_lecturer_creates_a_new_grade",
+      "outcome": "passed",
+      "duration": 0.3272,
+      "case": "T10",
+      "notes": [
+        "New grade 7.25 saved for stu.chi; GRADE_CREATED with old_score = null"
+      ],
+      "http": [
+        "POST /grades/2 → 200 GRADE_CREATED"
+      ],
+      "audit": [
+        "audit #75 GRADE_CREATED · SUCCESS · lec.tuan · enrollment:2"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t10_lecturer_updates_grade_in_assigned_course",
+      "file": "tests/test_authorization.py",
+      "function": "test_t10_lecturer_updates_grade_in_assigned_course",
+      "outcome": "passed",
+      "duration": 0.3446,
+      "case": "T10",
+      "notes": [
+        "Score in DB 8.50 → 9.50; audit details old_score 8.50, new_score 9.50"
+      ],
+      "http": [
+        "POST /grades/4 → 200 GRADE_UPDATED"
+      ],
+      "audit": [
+        "audit #73 GRADE_UPDATED · SUCCESS · lec.tuan · enrollment:4"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t11_lecturer_cannot_modify_grade_in_unassigned_course",
+      "file": "tests/test_authorization.py",
+      "function": "test_t11_lecturer_cannot_modify_grade_in_unassigned_course",
+      "outcome": "passed",
+      "duration": 0.4346,
+      "case": "T11",
+      "notes": [
+        "404 (course not assigned); score in DB still 8.50; reason course_not_assigned_or_missing"
+      ],
+      "http": [
+        "POST /grades/4 → 404 Not found"
+      ],
+      "audit": [
+        "audit #77 GRADE_UPDATE_DENIED · DENIED · lec.mai · enrollment:4"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t12_registrar_creates_enrollment",
+      "file": "tests/test_authorization.py",
+      "function": "test_t12_registrar_creates_enrollment",
+      "outcome": "passed",
+      "duration": 0.2882,
+      "case": "T12",
+      "notes": [
+        "201; enrollment id 17 now exists for 523H0105 in IS101"
+      ],
+      "http": [
+        "POST /enrollments → 201"
+      ],
+      "audit": [
+        "audit #82 ENROLLMENT_CREATED · SUCCESS · registrar.hoa · enrollment:17"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t13_registrar_views_but_cannot_modify_grades",
+      "file": "tests/test_authorization.py",
+      "function": "test_t13_registrar_views_but_cannot_modify_grades",
+      "outcome": "passed",
+      "duration": 0.309,
+      "case": "T13",
+      "notes": [
+        "Read grades → 200; change → 403; score in DB still 8.50"
+      ],
+      "http": [
+        "GET /students/523H0101/grades → 200",
+        "POST /grades/4 → 403 Access denied"
+      ],
+      "audit": [
+        "audit #84 GRADE_UPDATE_DENIED · DENIED · registrar.hoa · /grades/4"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t14_auditor_reads_logs",
+      "file": "tests/test_authorization.py",
+      "function": "test_t14_auditor_reads_logs",
+      "outcome": "passed",
+      "duration": 0.2057,
+      "case": "T14",
+      "notes": [
+        "87 entries returned; each has occurred_at, actor_username, event_type, target, result, details"
+      ],
+      "http": [
+        "GET /audit → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t15_auditor_cannot_modify_a_student_record",
+      "file": "tests/test_authorization.py",
+      "function": "test_t15_auditor_cannot_modify_a_student_record",
+      "outcome": "passed",
+      "duration": 0.2351,
+      "case": "T15",
+      "notes": [
+        "403; full_name in DB still Nguyễn Văn An; ACCESS_DENIED for student.update"
+      ],
+      "http": [
+        "POST /students/523H0101 → 403 Access denied"
+      ],
+      "audit": [
+        "audit #89 ACCESS_DENIED · DENIED · auditor.minh · /students/523H0101"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t16_administrator_assigns_a_role",
+      "file": "tests/test_authorization.py",
+      "function": "test_t16_administrator_assigns_a_role",
+      "outcome": "passed",
+      "duration": 0.2793,
+      "case": "T16",
+      "notes": [
+        "user_roles now holds (stu.ha, lecturer); ROLE_ASSIGNED target user:stu.ha"
+      ],
+      "http": [
+        "POST /users/stu.ha/roles → 200"
+      ],
+      "audit": [
+        "audit #92 ROLE_ASSIGNED · SUCCESS · admin.linh · user:stu.ha"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t17_administrator_cannot_view_grades_without_another_role",
+      "file": "tests/test_authorization.py",
+      "function": "test_t17_administrator_cannot_view_grades_without_another_role",
+      "outcome": "passed",
+      "duration": 0.2546,
+      "case": "T17",
+      "notes": [
+        "All 4 academic pages → 403 for an Administrator without another role"
+      ],
+      "http": [
+        "GET /students/523H0101/grades → 403 Access denied",
+        "GET /students/523H0101 → 403 Access denied",
+        "GET /courses/IS101 → 403 Access denied",
+        "GET /students → 403 Access denied"
+      ],
+      "audit": [
+        "audit #94 ACCESS_DENIED · DENIED · admin.linh · /students/523H0101/grades",
+        "audit #95 ACCESS_DENIED · DENIED · admin.linh · /students/523H0101",
+        "audit #96 ACCESS_DENIED · DENIED · admin.linh · /courses/IS101",
+        "audit #97 ACCESS_DENIED · DENIED · admin.linh · /students"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t24_lecturer_cannot_grade_a_student_who_is_not_enrolled",
+      "file": "tests/test_authorization.py",
+      "function": "test_t24_lecturer_cannot_grade_a_student_who_is_not_enrolled",
+      "outcome": "passed",
+      "duration": 0.4762,
+      "case": "T24",
+      "notes": [
+        "Dropped student → 409, score still 7.00 (reason student_not_enrolled); unknown enrollment → 404"
+      ],
+      "http": [
+        "POST /grades/3 → 409 Not possible",
+        "POST /grades/99999999 → 404 Not found"
+      ],
+      "audit": [
+        "audit #79 GRADE_UPDATE_DENIED · DENIED · lec.tuan · enrollment:3",
+        "audit #80 GRADE_UPDATE_DENIED · DENIED · lec.tuan · enrollment:99999999"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t26_administrator_cannot_change_own_roles",
+      "file": "tests/test_authorization.py",
+      "function": "test_t26_administrator_cannot_change_own_roles",
+      "outcome": "passed",
+      "duration": 0.3445,
+      "case": "T26",
+      "notes": [
+        "Own role change → 403, own disable → 403; registrar holders still 2; reason own_account"
+      ],
+      "http": [
+        "POST /users/admin.linh/roles → 403 Access denied",
+        "POST /users/admin.linh/disable → 403 Access denied"
+      ],
+      "audit": [
+        "audit #104 ROLE_CHANGE_DENIED · DENIED · admin.linh · user:admin.linh",
+        "audit #105 ACCESS_DENIED · DENIED · admin.linh · user:admin.linh"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t27_separation_of_duties_admin_plus_auditor_is_refused",
+      "file": "tests/test_authorization.py",
+      "function": "test_t27_separation_of_duties_admin_plus_auditor_is_refused",
+      "outcome": "passed",
+      "duration": 0.2808,
+      "case": "T27",
+      "notes": [
+        "409; auditor.minh still has 1 role; reason separation_of_duties"
+      ],
+      "http": [
+        "POST /users/auditor.minh/roles → 409 Not possible"
+      ],
+      "audit": [
+        "audit #107 ROLE_CHANGE_DENIED · DENIED · admin.linh · user:auditor.minh"
+      ]
+    },
+    {
+      "nodeid": "tests/test_authorization.py::test_t33_student_can_change_only_contact_fields",
+      "file": "tests/test_authorization.py",
+      "function": "test_t33_student_can_change_only_contact_fields",
+      "outcome": "passed",
+      "duration": 0.2552,
+      "case": "T33",
+      "notes": [
+        "Saved: email, phone, address. Ignored: student_number, full_name, status, user_id (name still Nguyễn Văn An, status active)"
+      ],
+      "http": [
+        "POST /me/contact → 200"
+      ],
+      "audit": [
+        "audit #111 PROFILE_UPDATED · SUCCESS · stu.an · student:523H0101"
+      ]
+    },
+    {
+      "nodeid": "tests/test_database.py::test_app_account_cannot_change_courses",
+      "file": "tests/test_database.py",
+      "function": "test_app_account_cannot_change_courses",
+      "outcome": "passed",
+      "duration": 0.0051,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_app_account_cannot_create_tables",
+      "file": "tests/test_database.py",
+      "function": "test_app_account_cannot_create_tables",
+      "outcome": "passed",
+      "duration": 0.0028,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_app_account_cannot_delete_records",
+      "file": "tests/test_database.py",
+      "function": "test_app_account_cannot_delete_records",
+      "outcome": "passed",
+      "duration": 0.0201,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_app_account_cannot_rename_a_user",
+      "file": "tests/test_database.py",
+      "function": "test_app_account_cannot_rename_a_user",
+      "outcome": "passed",
+      "duration": 0.0067,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_assigned_lecturer_can_update_grade",
+      "file": "tests/test_database.py",
+      "function": "test_assigned_lecturer_can_update_grade",
+      "outcome": "passed",
+      "duration": 0.0147,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_audit_insert_gets_server_time_and_chain",
+      "file": "tests/test_database.py",
+      "function": "test_audit_insert_gets_server_time_and_chain",
+      "outcome": "passed",
+      "duration": 0.0128,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_database_refuses_a_plaintext_password",
+      "file": "tests/test_database.py",
+      "function": "test_database_refuses_a_plaintext_password",
+      "outcome": "passed",
+      "duration": 0.0051,
+      "case": "T05",
+      "notes": [
+        "INSERT a plaintext password → refused: CheckViolation: new row for relation \"users\" violates check constraint \"users_password_hash_check\""
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_database_refuses_grade_outside_0_to_10",
+      "file": "tests/test_database.py",
+      "function": "test_database_refuses_grade_outside_0_to_10",
+      "outcome": "passed",
+      "duration": 0.0161,
+      "case": "T25",
+      "notes": [
+        "DB: score = 11 → refused: CheckViolation: new row for relation \"grades\" violates check constraint \"grades_score_check\""
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_database_refuses_self_grading",
+      "file": "tests/test_database.py",
+      "function": "test_database_refuses_self_grading",
+      "outcome": "passed",
+      "duration": 0.0194,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t05_user_table_holds_only_argon2id_hashes",
+      "file": "tests/test_database.py",
+      "function": "test_t05_user_table_holds_only_argon2id_hashes",
+      "outcome": "passed",
+      "duration": 0.0043,
+      "case": "T05",
+      "notes": [
+        "14 rows, all Argon2id (m=65536,t=3,p=4); 14 different salts; example admin.linh: $argon2id$v=19$m=65536,t=3,p=4$HCYr0l9MNPQ…"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t11_database_refuses_grade_from_unassigned_lecturer",
+      "file": "tests/test_database.py",
+      "function": "test_t11_database_refuses_grade_from_unassigned_lecturer",
+      "outcome": "passed",
+      "duration": 0.0177,
+      "case": "T11",
+      "notes": [
+        "DB: lec.mai UPDATE grade in IS101 → refused: InsufficientPrivilege: grade refused: writer is not assigned to this course"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t26_database_refuses_self_granted_role",
+      "file": "tests/test_database.py",
+      "function": "test_t26_database_refuses_self_granted_role",
+      "outcome": "passed",
+      "duration": 0.0097,
+      "case": "T26",
+      "notes": [
+        "DB: admin grants a role to self → refused: CheckViolation: new row for relation \"user_roles\" violates check constraint \"no_self_grant\""
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t27_database_refuses_admin_plus_auditor",
+      "file": "tests/test_database.py",
+      "function": "test_t27_database_refuses_admin_plus_auditor",
+      "outcome": "passed",
+      "duration": 0.013,
+      "case": "T27",
+      "notes": [
+        "DB: give admin role to auditor.minh → refused: CheckViolation: separation of duties: admin and auditor cannot be combined"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t29_chain_verification_detects_tampering",
+      "file": "tests/test_database.py",
+      "function": "test_t29_chain_verification_detects_tampering",
+      "outcome": "passed",
+      "duration": 0.0164,
+      "case": "T29",
+      "notes": [
+        "Triggers off, row 1 edited → audit_verify() flags only row 1: “row content does not match its hash”"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t30_app_account_cannot_delete_audit_log",
+      "file": "tests/test_database.py",
+      "function": "test_t30_app_account_cannot_delete_audit_log",
+      "outcome": "passed",
+      "duration": 0.0046,
+      "case": "T30",
+      "notes": [
+        "urs_app DELETE FROM audit_log → refused: InsufficientPrivilege: permission denied for table audit_log"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t30_app_account_cannot_truncate_audit_log",
+      "file": "tests/test_database.py",
+      "function": "test_t30_app_account_cannot_truncate_audit_log",
+      "outcome": "passed",
+      "duration": 0.0034,
+      "case": "T30",
+      "notes": [
+        "urs_app TRUNCATE audit_log → refused: InsufficientPrivilege: permission denied for table audit_log"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_t30_app_account_cannot_update_audit_log",
+      "file": "tests/test_database.py",
+      "function": "test_t30_app_account_cannot_update_audit_log",
+      "outcome": "passed",
+      "duration": 0.0059,
+      "case": "T30",
+      "notes": [
+        "urs_app UPDATE audit_log → refused: InsufficientPrivilege: permission denied for table audit_log"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_database.py::test_trigger_blocks_audit_changes_even_for_superuser",
+      "file": "tests/test_database.py",
+      "function": "test_trigger_blocks_audit_changes_even_for_superuser",
+      "outcome": "passed",
+      "duration": 0.006,
+      "case": "T29",
+      "notes": [
+        "Superuser DELETE FROM audit_log (triggers on) → refused: InsufficientPrivilege: audit_log is append-only (DELETE refused)"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_invalid_contact_info_is_rejected[address-value2]",
+      "file": "tests/test_injection.py",
+      "function": "test_invalid_contact_info_is_rejected",
+      "outcome": "passed",
+      "duration": 0.2528,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /me/contact → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_invalid_contact_info_is_rejected[email-not-an-email]",
+      "file": "tests/test_injection.py",
+      "function": "test_invalid_contact_info_is_rejected",
+      "outcome": "passed",
+      "duration": 0.1934,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /me/contact → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_invalid_contact_info_is_rejected[phone-<b>call me</b>]",
+      "file": "tests/test_injection.py",
+      "function": "test_invalid_contact_info_is_rejected",
+      "outcome": "passed",
+      "duration": 0.1707,
+      "case": null,
+      "notes": [],
+      "http": [
+        "POST /me/contact → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_injection_in_url_is_rejected_before_the_database",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_injection_in_url_is_rejected_before_the_database",
+      "outcome": "passed",
+      "duration": 0.1577,
+      "case": "T18",
+      "notes": [
+        "Injection in the URL fails the student-number format check → 404 before any SQL"
+      ],
+      "http": [
+        "GET /students/523H0101' OR '1'='1 → 404 Not found"
+      ],
+      "audit": [
+        "audit #130 RECORD_ACCESS_DENIED · DENIED · registrar.hoa · student:523H0101' OR '1'='1"
+      ]
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[' OR '1'='1' --]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_login_does_not_log_in",
+      "outcome": "passed",
+      "duration": 0.1191,
+      "case": "T18",
+      "notes": [
+        "Login with \"' OR '1'='1' --\" → 401 generic message (no login, no DB error)"
+      ],
+      "http": [
+        "POST /login → 401"
+      ],
+      "audit": [
+        "audit #119 LOGIN_FAILURE · FAILURE · anonymous · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[' UNION SELECT password_hash FROM lattice.users --]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_login_does_not_log_in",
+      "outcome": "passed",
+      "duration": 0.1329,
+      "case": "T18",
+      "notes": [
+        "Login with \"' UNION SELECT password_hash FROM lattice.users --\" → 401 generic message (no login, no DB error)"
+      ],
+      "http": [
+        "POST /login → 401"
+      ],
+      "audit": [
+        "audit #122 LOGIN_FAILURE · FAILURE · anonymous · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[admin.linh'--]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_login_does_not_log_in",
+      "outcome": "passed",
+      "duration": 0.1327,
+      "case": "T18",
+      "notes": [
+        "Login with \"admin.linh'--\" → 401 generic message (no login, no DB error)"
+      ],
+      "http": [
+        "POST /login → 401"
+      ],
+      "audit": [
+        "audit #120 LOGIN_FAILURE · FAILURE · anonymous · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_login_does_not_log_in[x'; DROP TABLE lattice.grades; --]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_login_does_not_log_in",
+      "outcome": "passed",
+      "duration": 0.1079,
+      "case": "T18",
+      "notes": [
+        "Login with \"x'; DROP TABLE lattice.grades; --\" → 401 generic message (no login, no DB error)"
+      ],
+      "http": [
+        "POST /login → 401"
+      ],
+      "audit": [
+        "audit #121 LOGIN_FAILURE · FAILURE · anonymous · session"
+      ]
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[%]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_search_matches_nothing",
+      "outcome": "passed",
+      "duration": 0.194,
+      "case": "T18",
+      "notes": [
+        "Search '%' → 200 with 0 rows; grades table intact"
+      ],
+      "http": [
+        "GET /students?q=% → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[' OR '1'='1' --]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_search_matches_nothing",
+      "outcome": "passed",
+      "duration": 0.1893,
+      "case": "T18",
+      "notes": [
+        "Search \"' OR '1'='1' --\" → 200 with 0 rows; grades table intact"
+      ],
+      "http": [
+        "GET /students?q=' OR '1'='1' -- → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[' UNION SELECT password_hash FROM lattice.users --]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_search_matches_nothing",
+      "outcome": "passed",
+      "duration": 0.2334,
+      "case": "T18",
+      "notes": [
+        "Search \"' UNION SELECT password_hash FROM lattice.users --\" → 200 with 0 rows; grades table intact"
+      ],
+      "http": [
+        "GET /students?q=' UNION SELECT password_hash FROM lattice.users -- → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[_]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_search_matches_nothing",
+      "outcome": "passed",
+      "duration": 0.1916,
+      "case": "T18",
+      "notes": [
+        "Search '_' → 200 with 0 rows; grades table intact"
+      ],
+      "http": [
+        "GET /students?q=_ → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[admin.linh'--]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_search_matches_nothing",
+      "outcome": "passed",
+      "duration": 0.2204,
+      "case": "T18",
+      "notes": [
+        "Search \"admin.linh'--\" → 200 with 0 rows; grades table intact"
+      ],
+      "http": [
+        "GET /students?q=admin.linh'-- → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t18_sql_injection_in_search_matches_nothing[x'; DROP TABLE lattice.grades; --]",
+      "file": "tests/test_injection.py",
+      "function": "test_t18_sql_injection_in_search_matches_nothing",
+      "outcome": "passed",
+      "duration": 0.2003,
+      "case": "T18",
+      "notes": [
+        "Search \"x'; DROP TABLE lattice.grades; --\" → 200 with 0 rows; grades table intact"
+      ],
+      "http": [
+        "GET /students?q=x'; DROP TABLE lattice.grades; -- → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t19_stored_script_is_shown_as_text_not_run",
+      "file": "tests/test_injection.py",
+      "function": "test_t19_stored_script_is_shown_as_text_not_run",
+      "outcome": "passed",
+      "duration": 0.3268,
+      "case": "T19",
+      "notes": [
+        "Registrar page shows &lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt; as text; no raw <script> or <img onerror>; CSP script-src 'self'"
+      ],
+      "http": [
+        "POST /me/contact → 200",
+        "GET /students/523H0101 → 200"
+      ],
+      "audit": [
+        "audit #132 PROFILE_UPDATED · SUCCESS · stu.an · student:523H0101"
+      ]
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[+5]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2516,
+      "case": "T25",
+      "notes": [
+        "score '+5' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[-1]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2506,
+      "case": "T25",
+      "notes": [
+        "score '-1' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[0x9]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2748,
+      "case": "T25",
+      "notes": [
+        "score '0x9' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[10.5]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2723,
+      "case": "T25",
+      "notes": [
+        "score '10.5' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[11]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2315,
+      "case": "T25",
+      "notes": [
+        "score '11' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[1e1]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.3259,
+      "case": "T25",
+      "notes": [
+        "score '1e1' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[9.999]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2924,
+      "case": "T25",
+      "notes": [
+        "score '9.999' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[Infinity]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2382,
+      "case": "T25",
+      "notes": [
+        "score 'Infinity' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[NaN]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2806,
+      "case": "T25",
+      "notes": [
+        "score 'NaN' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[None]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2078,
+      "case": "T25",
+      "notes": [
+        "score None → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[True]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2678,
+      "case": "T25",
+      "notes": [
+        "score True → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2679,
+      "case": "T25",
+      "notes": [
+        "score '' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_injection.py::test_t25_invalid_grade_is_rejected_and_unchanged[abc]",
+      "file": "tests/test_injection.py",
+      "function": "test_t25_invalid_grade_is_rejected_and_unchanged",
+      "outcome": "passed",
+      "duration": 0.2961,
+      "case": "T25",
+      "notes": [
+        "score 'abc' → 400 (field score); DB still 8.50"
+      ],
+      "http": [
+        "POST /grades/4 → 400 Bad request"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[admin.linh]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.3261,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /users → 200",
+        "GET /policy → 200",
+        "GET /students → 403",
+        "GET /courses → 403",
+        "GET /audit → 403"
+      ],
+      "audit": [
+        "audit #166 ACCESS_DENIED · DENIED · admin.linh · /students",
+        "audit #167 ACCESS_DENIED · DENIED · admin.linh · /courses",
+        "audit #168 ACCESS_DENIED · DENIED · admin.linh · /audit"
+      ]
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[auditor.minh]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.3218,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /audit → 200",
+        "GET /policy → 200",
+        "GET /users → 200",
+        "GET /students → 403",
+        "GET /courses → 403"
+      ],
+      "audit": [
+        "audit #163 ACCESS_DENIED · DENIED · auditor.minh · /students",
+        "audit #164 ACCESS_DENIED · DENIED · auditor.minh · /courses"
+      ]
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[dr.lan]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.2852,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /courses/WEB202 → 200",
+        "GET /students → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[lec.tuan]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.3604,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /courses → 200",
+        "GET /courses/IS101 → 200",
+        "GET /students → 200",
+        "GET /students/523H0101 → 200",
+        "GET /students/523H0101/grades → 200",
+        "GET /me → 404",
+        "GET /audit → 403",
+        "GET /users → 403"
+      ],
+      "audit": [
+        "audit #155 RECORD_ACCESS_DENIED · DENIED · lec.tuan · student:me",
+        "audit #156 ACCESS_DENIED · DENIED · lec.tuan · /audit",
+        "audit #157 ACCESS_DENIED · DENIED · lec.tuan · /users"
+      ]
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[registrar.hoa]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.3866,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /students → 200",
+        "GET /students/523H0101 → 200",
+        "GET /courses → 200",
+        "GET /courses/IS101 → 200",
+        "GET /audit → 403",
+        "GET /policy → 403",
+        "GET /users → 403"
+      ],
+      "audit": [
+        "audit #159 ACCESS_DENIED · DENIED · registrar.hoa · /audit",
+        "audit #160 ACCESS_DENIED · DENIED · registrar.hoa · /policy",
+        "audit #161 ACCESS_DENIED · DENIED · registrar.hoa · /users"
+      ]
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[stu.an]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.3667,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /me → 200",
+        "GET /courses → 200",
+        "GET /courses/IS101 → 200",
+        "GET /students/523H0101 → 200",
+        "GET /students/523H0101/grades → 200",
+        "GET /students → 200",
+        "GET /audit → 403",
+        "GET /policy → 403",
+        "GET /users → 403"
+      ],
+      "audit": [
+        "audit #151 ACCESS_DENIED · DENIED · stu.an · /audit",
+        "audit #152 ACCESS_DENIED · DENIED · stu.an · /policy",
+        "audit #153 ACCESS_DENIED · DENIED · stu.an · /users"
+      ]
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_pages_render_for_each_role[ta.khoa]",
+      "file": "tests/test_pages.py",
+      "function": "test_pages_render_for_each_role",
+      "outcome": "passed",
+      "duration": 0.3014,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 200",
+        "GET /me → 200",
+        "GET /courses/IS101 → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_pages.py::test_policy_page_embeds_data_without_breaking_out",
+      "file": "tests/test_pages.py",
+      "function": "test_policy_page_embeds_data_without_breaking_out",
+      "outcome": "passed",
+      "duration": 0.5056,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /policy → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_admin_has_no_academic_permission",
+      "file": "tests/test_policy.py",
+      "function": "test_admin_has_no_academic_permission",
+      "outcome": "passed",
+      "duration": 0.0002,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_admin_plus_auditor_breaks_separation_of_duties",
+      "file": "tests/test_policy.py",
+      "function": "test_admin_plus_auditor_breaks_separation_of_duties",
+      "outcome": "passed",
+      "duration": 0.0001,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_auditor_is_read_only",
+      "file": "tests/test_policy.py",
+      "function": "test_auditor_is_read_only",
+      "outcome": "passed",
+      "duration": 0.0001,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_every_granted_permission_is_defined",
+      "file": "tests/test_policy.py",
+      "function": "test_every_granted_permission_is_defined",
+      "outcome": "passed",
+      "duration": 0.0001,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_explicit_denials_are_really_denied",
+      "file": "tests/test_policy.py",
+      "function": "test_explicit_denials_are_really_denied",
+      "outcome": "passed",
+      "duration": 0.0001,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_multiple_roles_give_the_union_of_grants",
+      "file": "tests/test_policy.py",
+      "function": "test_multiple_roles_give_the_union_of_grants",
+      "outcome": "passed",
+      "duration": 0.0002,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_only_lecturers_can_write_grades",
+      "file": "tests/test_policy.py",
+      "function": "test_only_lecturers_can_write_grades",
+      "outcome": "passed",
+      "duration": 0.0001,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_policy.py::test_student_scopes_are_limited_to_own_data",
+      "file": "tests/test_policy.py",
+      "function": "test_student_scopes_are_limited_to_own_data",
+      "outcome": "passed",
+      "duration": 0.0001,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_routes.py::test_t23_app_refuses_to_start_with_an_unprotected_route",
+      "file": "tests/test_routes.py",
+      "function": "test_t23_app_refuses_to_start_with_an_unprotected_route",
+      "outcome": "passed",
+      "duration": 0.0006,
+      "case": "T23",
+      "notes": [
+        "Start-up check stops the app: Routes without an access rule (default-deny): /forgotten-admin-tool"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_routes.py::test_t23_every_route_has_an_access_rule",
+      "file": "tests/test_routes.py",
+      "function": "test_t23_every_route_has_an_access_rule",
+      "outcome": "passed",
+      "duration": 0.0002,
+      "case": "T23",
+      "notes": [
+        "27 route rules scanned: 0 without a rule; public only ['/healthz', '/login']"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_secrets.py::test_t35_env_file_is_ignored_by_git",
+      "file": "tests/test_secrets.py",
+      "function": "test_t35_env_file_is_ignored_by_git",
+      "outcome": "passed",
+      "duration": 0.0353,
+      "case": "T35",
+      "notes": [
+        "git check-ignore .env → ignored"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_secrets.py::test_t35_no_secret_in_committable_files",
+      "file": "tests/test_secrets.py",
+      "function": "test_t35_no_secret_in_committable_files",
+      "outcome": "passed",
+      "duration": 0.2679,
+      "case": "T35",
+      "notes": [
+        "170 committable files scanned for 4 secret values: 0 found"
+      ],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_smoke.py::test_app_refuses_to_start_without_secret",
+      "file": "tests/test_smoke.py",
+      "function": "test_app_refuses_to_start_without_secret",
+      "outcome": "passed",
+      "duration": 0.0009,
+      "case": null,
+      "notes": [],
+      "http": [],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_smoke.py::test_crash_page_hides_internal_details",
+      "file": "tests/test_smoke.py",
+      "function": "test_crash_page_hides_internal_details",
+      "outcome": "passed",
+      "duration": 0.0199,
+      "case": "T34",
+      "notes": [
+        "500 page says “Something went wrong” with a request ID; none of Traceback, RuntimeError, SELECT, password, hunter2 appear"
+      ],
+      "http": [
+        "GET /boom → 500"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_smoke.py::test_health_reports_database_up",
+      "file": "tests/test_smoke.py",
+      "function": "test_health_reports_database_up",
+      "outcome": "passed",
+      "duration": 0.0187,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET /healthz → 200"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_smoke.py::test_security_headers_on_every_response",
+      "file": "tests/test_smoke.py",
+      "function": "test_security_headers_on_every_response",
+      "outcome": "passed",
+      "duration": 0.0181,
+      "case": null,
+      "notes": [],
+      "http": [
+        "GET / → 401"
+      ],
+      "audit": []
+    },
+    {
+      "nodeid": "tests/test_smoke.py::test_unknown_page_returns_generic_404",
+      "file": "tests/test_smoke.py",
+      "function": "test_unknown_page_returns_generic_404",
+      "outcome": "passed",
+      "duration": 0.0178,
+      "case": "T34",
+      "notes": [
+        "Unknown page → 404 with the short generic page"
+      ],
+      "http": [
+        "GET /no-such-page → 404"
+      ],
+      "audit": []
+    }
+  ]
+}

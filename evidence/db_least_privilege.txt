@@ -1,0 +1,66 @@
+-- Evidence: least privilege of the web app's DB account (captured 2026-11-10 18:34 ICT (UTC+7), database 'lattice'). Sections 1, 2 and 4 run as postgres (catalogue queries); sections 3 and 5 run as urs_app.
+
+-- 1. Accounts
+  rolname  | rolsuper | rolcreatedb | rolcreaterole | rolcanlogin 
+-----------+----------+-------------+---------------+-------------
+ postgres  | t        | t           | t             | t
+ urs_app   | f        | f           | f             | t
+ urs_owner | f        | f           | f             | t
+(3 rows)
+
+-- 2. Table rights of urs_app (column-level where marked)
+     table_name     |      table_rights      
+--------------------+------------------------
+ audit_log          | INSERT, SELECT
+ course_assignments | DELETE, INSERT, SELECT
+ courses            | SELECT
+ enrollments        | INSERT, SELECT
+ grades             | INSERT, SELECT
+ roles              | SELECT
+ sessions           | DELETE, INSERT, SELECT
+ students           | INSERT, SELECT
+ user_roles         | DELETE, INSERT, SELECT
+ users              | INSERT, SELECT
+(10 rows)
+
+ table_name  | privilege_type |                                         only_these_columns                                          
+-------------+----------------+-----------------------------------------------------------------------------------------------------
+ enrollments | UPDATE         | status, updated_at
+ grades      | UPDATE         | score, updated_at, updated_by
+ sessions    | UPDATE         | expires_at, last_seen_at
+ students    | UPDATE         | address, date_of_birth, email, full_name, phone, programme, status, updated_at, updated_by, user_id
+ users       | UPDATE         | display_name, failed_logins, is_disabled, locked_until, password_hash, updated_at
+(5 rows)
+
+-- 3. What urs_app is NOT allowed to do
+urs_app=> UPDATE lattice.audit_log SET result = 'SUCCESS' WHERE id = 1;
+ERROR:  permission denied for table audit_log
+
+urs_app=> DELETE FROM lattice.audit_log;
+ERROR:  permission denied for table audit_log
+
+urs_app=> TRUNCATE lattice.audit_log;
+ERROR:  permission denied for table audit_log
+
+urs_app=> DELETE FROM lattice.grades;
+ERROR:  permission denied for table grades
+
+urs_app=> UPDATE lattice.users SET username = 'hacker' WHERE username = 'stu.an';
+ERROR:  permission denied for table users
+
+urs_app=> CREATE TABLE lattice.evil (id int);
+ERROR:  permission denied for schema lattice
+LINE 1: CREATE TABLE lattice.evil (id int);
+                     ^
+
+-- 4. Even the superuser cannot change the log while the triggers are on
+postgres=# DELETE FROM lattice.audit_log;
+ERROR:  audit_log is append-only (DELETE refused)
+CONTEXT:  PL/pgSQL function lattice.audit_log_block_change() line 3 at RAISE
+
+-- 5. Hash chain check (audit_verify)
+ rows_checked | chain_ok 
+--------------+----------
+           21 | t
+(1 row)
+
