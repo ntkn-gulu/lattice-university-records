@@ -1,0 +1,44 @@
+{% macro logo(large=false) -%}
+<span class="logo{{ ' logo-lg' if large }}" aria-hidden="true">
+  {%- for i in range(9) %}<span{{ ' class="on"'|safe if i == 4 }}></span>{% endfor -%}
+</span>
+{%- endmacro %}
+
+{% macro access_chip(allowed, label) -%}
+<span class="chip {{ 'chip-ok' if allowed else 'chip-bad' }}">
+  {{ icon('circle-check' if allowed else 'ban') }}{{ label }}
+</span>
+{%- endmacro %}
+
+{# Page header: breadcrumbs, title with one coloured word, optional code,
+   optional isometric art, and a meta row from the caller block. #}
+{% macro page_head(crumbs, title, accent=none, tone='info', code=none, iso=none) -%}
+<header class="page-head{{ ' has-iso' if iso }}">
+  <div class="page-head-text" data-reveal>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      {%- for label, url in crumbs %}
+      {% if url %}<a href="{{ url }}">{{ label }}</a>{% else %}<span>{{ label }}</span>{% endif %}{% if not loop.last %}<span>/</span>{% endif %}
+      {%- endfor %}
+    </nav>
+    <h1 class="page-title">{{ title }}{% if accent %} <span class="{{ tone }}">{{ accent }}</span>{% endif %}{% if code %}<span class="code">{{ code }}</span>{% endif %}</h1>
+    {% if caller %}<div class="meta">{{ caller() }}</div>{% endif %}
+  </div>
+  {% if iso %}<div class="iso" data-iso="{{ iso }}"></div>{% endif %}
+</header>
+{%- endmacro %}
+
+{% macro score(value) -%}
+{{ value | two_dp if value is not none else '—' }}
+{%- endmacro %}
+
+{% macro status_pill(status) -%}
+{% if status in ('enrolled', 'active') %}<span class="pill pill-ok">{{ status }}</span>
+{%- elif status in ('dropped', 'graduated') %}<span class="pill pill-off">{{ status }}</span>
+{%- else %}<span class="pill pill-bad">{{ status }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro theme_toggle() -%}
+<button class="icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark theme" title="Theme">
+  {{ icon('moon', 'when-light') }}{{ icon('sun', 'when-dark') }}
+</button>
+{%- endmacro %}

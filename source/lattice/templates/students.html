@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head, status_pill %}
+{% block title %}Students{% endblock %}
+{% block content %}
+{% set full = can('student.update') %}
+{% call page_head([('Home', url_for('home.index')), ('Students', none)], 'Students',
+                  iso='registrar' if full else ('lecturer' if can('grade.write') else 'student')) %}
+  <span>{{ icon('eye') }}{{ 'All student records' if full else ('Students in the courses you teach' if can('grade.write') else 'Only your own record') }}</span>
+  <span>{{ icon('search') }}Search is sent as a parameter, never as SQL</span>
+{% endcall %}
+
+<section class="section card" data-reveal>
+  <form class="filters" method="get" action="{{ url_for('students.list_students') }}" role="search">
+    <input class="input" name="q" value="{{ q }}" maxlength="50" placeholder="Name or student number" aria-label="Search students">
+    <button class="btn btn-sm" type="submit">{{ icon('search') }}Search</button>
+    {% if q %}<a class="btn btn-sm btn-ghost" href="{{ url_for('students.list_students') }}">Clear</a>{% endif %}
+    <span class="faint mono">{{ students | length }} found</span>
+  </form>
+  <table class="table">
+    <thead><tr><th>Student</th><th class="hide-sm">Email</th>{% if full %}<th class="hide-sm">Programme</th><th>Status</th>{% endif %}<th></th></tr></thead>
+    <tbody>
+      {% for s in students %}
+      <tr>
+        <td><div class="person"><span class="avatar">{{ initials(s.full_name) }}</span><div><div class="person-name">{{ s.full_name }}</div><div class="person-sub">{{ s.student_number }}</div></div></div></td>
+        <td class="hide-sm muted">{{ s.email or '—' }}</td>
+        {% if full %}<td class="hide-sm">{{ s.programme }}</td><td>{{ status_pill(s.status) }}</td>{% endif %}
+        <td class="num"><a class="btn btn-sm" href="{{ url_for('students.show_student', student_number=s.student_number) }}">Open{{ icon('arrow-right', 'arrow') }}</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">No student matches “{{ q }}”.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if can('student.create') %}
+<details class="section card disclosure" data-reveal>
+  <summary class="card-head"><h2>Add a <span class="info">student</span></h2><span class="hint">{{ icon('plus') }}Registrar · student.create</span></summary>
+  <form class="card-body" method="post" action="{{ url_for('students.create_student') }}" data-ajax data-success="Student created" data-reload>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="field"><label for="n_number">Student number</label><input class="input" id="n_number" name="student_number" placeholder="523H0107" maxlength="8" required></div>
+      <div class="field"><label for="n_name">Full name</label><input class="input" id="n_name" name="full_name" maxlength="100" required></div>
+      <div class="field"><label for="n_prog">Programme</label><input class="input" id="n_prog" name="programme" maxlength="100" required></div>
+      <div class="field"><label for="n_dob">Date of birth</label><input class="input" id="n_dob" name="date_of_birth" type="date"></div>
+      <div class="field"><label for="n_email">Email</label><input class="input" id="n_email" name="email" maxlength="254"></div>
+      <div class="field"><label for="n_user">Login username (optional)</label><input class="input" id="n_user" name="username" maxlength="32"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('plus') }}Create record</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

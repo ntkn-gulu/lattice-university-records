@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head, score, status_pill %}
+{% block title %}Grades · {{ full_name }}{% endblock %}
+{% block content %}
+{% call page_head([('Students', none), (student_number, url_for('students.show_student', student_number=student_number)), ('Grades', none)],
+                  full_name, accent='grades', tone='ok', code=student_number) %}
+  <span>{{ icon('lock') }}Read-only view. The server only lists courses you are allowed to see.</span>
+{% endcall %}
+<section class="section card" data-reveal>
+  <table class="table">
+    <thead><tr><th>Course</th><th class="hide-sm">Credits</th><th>Status</th><th class="num">Grade</th></tr></thead>
+    <tbody>
+      {% for c in courses %}
+      <tr{% if c.status == 'dropped' %} class="is-dropped"{% endif %}>
+        <td><div class="person-name">{{ c.title }}</div><div class="person-sub">{{ c.code }}</div></td>
+        <td class="hide-sm mono">{{ c.credits }}</td>
+        <td>{{ status_pill(c.status) }}</td>
+        <td class="num"><span class="grade is-readonly">{{ score(c.score) }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

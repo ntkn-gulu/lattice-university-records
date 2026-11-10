@@ -1,0 +1,161 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import access_chip %}
+{% block title %}{{ course.code }} · {{ course.title }}{% endblock %}
+{% block page %}gradebook{% endblock %}
+{% block content %}
+<header class="page-head has-iso">
+  <div class="page-head-text" data-reveal>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="{{ url_for('courses.list_courses') }}">Courses</a><span>/</span><span>{{ course.code }}</span>
+    </nav>
+    <h1 class="page-title">{{ course.title }}<span class="code">{{ course.code }}</span></h1>
+    <div class="meta">
+      <span>{{ icon('book-open') }}{{ course.credits }} credits</span>
+      <span>{{ icon('history') }}{{ course.term }}</span>
+      <span>{{ icon('graduation-cap') }}{% for l in lecturers %}{{ l.display_name }}{% if not loop.last %}, {% endif %}{% else %}No lecturer yet{% endfor %}</span>
+    </div>
+  </div>
+  <div class="iso" data-iso="{{ 'lecturer' if can_grade else ('registrar' if can_manage else 'student') }}"></div>
+</header>
+
+<section class="access-strip" aria-label="Your access on this page" data-reveal>
+  <span class="eyebrow">Your access here</span>
+  {{ access_chip(roster is not none, 'View roster') }}
+  {{ access_chip(can_grade, 'Edit grades') }}
+  {{ access_chip(can_manage and not sod_blocked, 'Change enrollment' ~ (' · you teach it (SoD)' if can_manage and sod_blocked else '')) }}
+  {{ access_chip(can('student.update'), 'Edit student records') }}
+</section>
+
+{% if roster is not none %}
+{% set active = roster | rejectattr('status', 'equalto', 'dropped') | list %}
+{% set graded = active | rejectattr('score', 'none') | list %}
+{% set average = (graded | sum(attribute='score')) / (graded | length) if graded else none %}
+{% set percent = ((graded | length) * 100 / (active | length)) | round | int if active else 0 %}
+
+<section class="stats" aria-label="Course numbers" data-reveal>
+  <div class="stat">
+    <span class="eyebrow">Enrolled</span>
+    <span class="stat-value" data-count="{{ active | length }}">{{ active | length }}</span>
+    <span class="stat-note">{{ roster | length - active | length }} dropped</span>
+  </div>
+  <div class="stat">
+    <span class="eyebrow">Graded</span>
+    <span class="stat-value"><span data-stat="graded" data-count="{{ graded | length }}">{{ graded | length }}</span><small> / {{ active | length }}</small></span>
+    <span class="bar" aria-hidden="true"><i data-width="{{ percent }}"></i></span>
+  </div>
+  <div class="stat">
+    <span class="eyebrow">Average</span>
+    <span class="stat-value" data-stat="average" {% if average is not none %}data-count="{{ average | two_dp }}" data-decimals="2"{% endif %}>{{ average | two_dp if average is not none else '—' }}</span>
+    <span class="stat-note">out of 10</span>
+  </div>
+  <div class="stat">
+    <span class="eyebrow">Safety checks</span>
+    <span class="stat-value" data-count="3">3</span>
+    <span class="stat-note">{{ icon('shield-check') }} role → course → database</span>
+  </div>
+</section>
+
+<section class="card" data-reveal>
+  <div class="card-head">
+    <h2>Roster</h2>
+    <input class="input input-sm" type="search" placeholder="Filter students" aria-label="Filter students" data-roster-filter>
+    {% if can_grade %}
+    <span class="hint">Click a grade to edit · <span class="kbd">Enter</span> save · <span class="kbd">Esc</span> cancel</span>
+    {% endif %}
+  </div>
+  <table class="table" data-gradebook data-course="{{ course.code }}">
+    <thead>
+      <tr><th>Student</th><th class="hide-sm">Email</th><th>Status</th><th class="hide-sm">Last change</th><th class="num">Grade</th>{% if can_manage %}<th class="num">Enrollment</th>{% endif %}</tr>
+    </thead>
+    <tbody>
+      {% for r in roster %}
+      {% set score_text = '%.2f' | format(r.score) if r.score is not none else '' %}
+      <tr data-enrollment="{{ r.enrollment_id }}" data-student="{{ r.student_number }}"
+          data-search="{{ (r.student_number ~ ' ' ~ r.full_name ~ ' ' ~ r.email) | lower }}"
+          {% if r.status == 'dropped' %}class="is-dropped"{% endif %}>
+        <td>
+          <div class="person">
+            <span class="avatar">{{ initials(r.full_name) }}</span>
+            <div><div class="person-name">{{ r.full_name }}</div><div class="person-sub">{{ r.student_number }}</div></div>
+          </div>
+        </td>
+        <td class="hide-sm muted">{{ r.email or '—' }}</td>
+        <td>{% if r.status == 'enrolled' %}<span class="pill pill-ok">Enrolled</span>{% else %}<span class="pill pill-off">Dropped</span>{% endif %}</td>
+        <td class="hide-sm mono faint" data-last-change>{{ r.updated_at.strftime('%d %b, %H:%M') if r.updated_at else '—' }}</td>
+        <td class="num grade-cell">
+          {% if can_grade and r.status == 'enrolled' %}
+          <button type="button" class="grade{{ ' is-empty' if not score_text }}" data-score="{{ score_text }}" aria-label="Edit grade for {{ r.full_name }}">
+            <span class="grade-tick">{{ icon('check') }}</span>
+            <span class="pen">{{ icon('pencil') }}</span>
+            <span class="grade-value">{{ score_text or 'Add grade' }}</span>
+          </button>
+          {% else %}
+          <span class="grade is-locked" title="{{ 'Enrollment dropped' if r.status == 'dropped' else 'Read only' }}">{{ icon('lock') }}<span class="grade-value">{{ score_text or '—' }}</span></span>
+          {% endif %}
+        </td>
+        {% if can_manage %}
+        <td class="num">
+          {% if r.status == 'enrolled' %}
+          <form method="post" action="{{ url_for('courses.drop_enrollment', enrollment_id=r.enrollment_id) }}" data-ajax data-confirm="Drop?" data-success="Enrollment dropped" data-reload>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-danger" type="submit">{{ icon('x') }}Drop</button>
+          </form>
+          {% else %}<span class="faint mono">—</span>{% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Roster</h2></div>
+  <p class="empty">{{ icon('lock') }} You can see this course, but not its student list.</p>
+</section>
+{% endif %}
+
+{% if can_manage or can_assign %}
+<section class="section grid-2" data-reveal>
+  {% if can_manage %}
+  <div class="card">
+    <div class="card-head"><h2>Enroll a <span class="info">student</span></h2><span class="hint">Registrar · enrollment.manage</span></div>
+    <form class="card-body" method="post" action="{{ url_for('courses.create_enrollment') }}" data-ajax data-success="Student enrolled" data-reload>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="course_code" value="{{ course.code }}">
+      <div class="inline-form">
+        <input class="input" name="student_number" placeholder="Student number, e.g. 523H0105" maxlength="8" aria-label="Student number" required>
+        <button class="btn btn-primary" type="submit">{{ icon('user-plus') }}Enroll</button>
+      </div>
+      <p class="faint">If you also teach this course, the server will refuse (separation of duties).</p>
+    </form>
+  </div>
+  {% endif %}
+  {% if can_assign %}
+  <div class="card">
+    <div class="card-head"><h2>Lecturers</h2><span class="hint">Registrar · course.assign_lecturer</span></div>
+    <ul class="access-list">
+      {% for l in lecturers %}
+      <li><span>{{ icon('graduation-cap') }}</span><div class="what">{{ l.display_name }} <span class="mono faint">{{ l.username }}</span></div>
+        <form method="post" action="{{ url_for('courses.remove_lecturer', code=course.code, username=l.username) }}" data-ajax data-confirm="Remove?" data-success="Lecturer removed" data-reload>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-danger" type="submit">{{ icon('x') }}Remove</button>
+        </form></li>
+      {% else %}<li><span></span><span class="muted">No lecturer yet.</span><span></span></li>{% endfor %}
+    </ul>
+    {% if lecturer_options %}
+    <form class="card-body" method="post" action="{{ url_for('courses.assign_lecturer', code=course.code) }}" data-ajax data-success="Lecturer assigned" data-reload>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="inline-form">
+        <select class="select" name="username" aria-label="Lecturer">
+          {% for o in lecturer_options %}<option value="{{ o.username }}">{{ o.display_name }}</option>{% endfor %}
+        </select>
+        <button class="btn" type="submit">{{ icon('plus') }}Assign</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

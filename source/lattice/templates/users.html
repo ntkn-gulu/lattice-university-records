@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Users &amp; roles{% endblock %}
+{% block content %}
+{% set me = current_user() %}
+{% set can_assign = can('role.assign') %}
+{% set can_revoke = can('role.revoke') %}
+{% set can_disable = can('user.disable') %}
+{% call page_head([('Home', url_for('home.index')), ('Users', none)], 'Users &', accent='roles', tone='info',
+                  iso='admin' if can('user.create') else 'auditor') %}
+  <span>{{ icon('user') }}{{ users | length }} accounts</span>
+  <span>{{ icon('ban') }}Admin + Auditor on one person is refused (separation of duties)</span>
+  <span>{{ icon('lock') }}Nobody can change their own roles</span>
+{% endcall %}
+
+<section class="section card" data-reveal>
+  <table class="table">
+    <thead><tr><th>User</th><th>Roles</th><th>Status</th>{% if can_disable %}<th class="num">Account</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr{% if u.is_disabled %} class="is-dropped"{% endif %}>
+        <td><div class="person"><span class="avatar">{{ initials(u.display_name) }}</span>
+            <div><div class="person-name">{{ u.display_name }}{% if u.username == me.username %} <span class="chip">you</span>{% endif %}</div><div class="person-sub">{{ u.username }}</div></div></div></td>
+        <td>
+          <div class="roles-cell">
+            {% for role in u.roles %}
+            <span class="role-chip">{{ role }}
+              {% if can_revoke %}
+              <form method="post" action="{{ url_for('admin.remove_role', username=u.username, role_code=role) }}" data-ajax data-success="Role removed" data-reload>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" aria-label="Remove role {{ role }} from {{ u.username }}" title="Remove">{{ icon('x') }}</button>
+              </form>
+              {% endif %}
+            </span>
+            {% else %}<span class="faint">no role</span>{% endfor %}
+            {% if can_assign %}
+            {% set missing = roles | reject('in', u.roles) | list %}
+            {% if missing %}
+            <form class="inline-form" method="post" action="{{ url_for('admin.assign_role', username=u.username) }}" data-ajax data-success="Role assigned" data-reload>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select class="select btn-sm" name="role" aria-label="Role to add for {{ u.username }}">
+                {% for r in missing %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-sm" type="submit">{{ icon('plus') }}Add</button>
+            </form>
+            {% endif %}
+            {% endif %}
+          </div>
+        </td>
+        <td>{% if u.is_disabled %}<span class="pill pill-off">disabled</span>{% elif u.is_locked %}<span class="pill pill-bad">locked</span>{% else %}<span class="pill pill-ok">active</span>{% endif %}</td>
+        {% if can_disable %}
+        <td class="num">
+          <form method="post" action="{{ url_for('admin.enable_user' if u.is_disabled else 'admin.disable_user', username=u.username) }}"
+                data-ajax data-success="{{ 'Account enabled' if u.is_disabled else 'Account disabled' }}" data-reload
+                {% if not u.is_disabled %}data-confirm="Disable?"{% endif %}>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm{{ '' if u.is_disabled else ' btn-danger' }}" type="submit">{{ icon('user-plus' if u.is_disabled else 'user-x') }}{{ 'Enable' if u.is_disabled else 'Disable' }}</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if can('user.create') %}
+<details class="section card disclosure" data-reveal>
+  <summary class="card-head"><h2>Create an <span class="info">account</span></h2><span class="hint">{{ icon('plus') }}Admin · user.create</span></summary>
+  <form class="card-body" method="post" action="{{ url_for('admin.create_user') }}" data-ajax data-success="Account created" data-reload>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="field"><label for="u_name">Username</label><input class="input" id="u_name" name="username" maxlength="32" placeholder="e.g. lec.hung" required></div>
+      <div class="field"><label for="u_display">Display name</label><input class="input" id="u_display" name="display_name" maxlength="100" required></div>
+      <div class="field span-2"><label for="u_pass">First password (12+ characters)</label><input class="input" id="u_pass" name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('user-plus') }}Create account</button><span class="faint">Stored as an Argon2id hash. Add roles after creating.</span></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

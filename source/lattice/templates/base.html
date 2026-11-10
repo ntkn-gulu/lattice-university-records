@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if current_user() %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
+  <title>{% block title %}Lattice{% endblock %} · Lattice</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lattice.css') }}">
+  <script src="{{ url_for('static', filename='vendor/anime.umd.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/lattice.js') }}" defer></script>
+</head>
+<body data-page="{% block page %}app{% endblock %}">
+{% block body %}{% endblock %}
+</body>
+</html>

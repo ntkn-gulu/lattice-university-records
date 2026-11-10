@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Courses{% endblock %}
+{% block content %}
+{% set any = can('enrollment.manage') %}
+{% call page_head([('Home', url_for('home.index')), ('Courses', none)], 'Courses',
+                  iso='registrar' if any else ('lecturer' if can('grade.write') else 'student')) %}
+  <span>{{ icon('eye') }}{{ 'Every course' if any else 'Only the courses you teach or take' }}</span>
+  <span>{{ icon('book-open') }}{{ courses | length }} shown</span>
+{% endcall %}
+<section class="section" data-reveal>
+  {% if courses %}
+  <div class="course-grid">
+    {% for c in courses %}
+    <a class="course-card" href="{{ url_for('courses.show_course', code=c.code) }}">
+      <span class="code">{{ c.code }} · {{ c.credits }} credits</span>{{ icon('arrow-right', 'arrow') }}
+      <h3>{{ c.title }}</h3>
+      <div class="foot">
+        <span>{{ icon('users') }} {{ c.enrolled }} enrolled</span>
+        {% if c.teaching %}<span class="ok">{{ icon('pencil') }} you teach this</span>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<div class="card empty">No course to show.</div>{% endif %}
+</section>
+{% endblock %}

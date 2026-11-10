@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head, score, status_pill %}
+{% block title %}{{ profile.full_name }}{% endblock %}
+{% block content %}
+{% set back = [('Students', url_for('students.list_students'))] if can('student.update') or scope == 'enrolled_in_assigned' else [('Home', url_for('home.index'))] %}
+{% call page_head(back + [(profile.student_number, none)], profile.full_name, code=profile.student_number,
+                  iso='registrar' if scope == 'any' else ('lecturer' if scope == 'enrolled_in_assigned' else 'student')) %}
+  {% if profile.programme %}<span>{{ icon('graduation-cap') }}{{ profile.programme }}</span>{% endif %}
+  {% if profile.status %}<span>{{ icon('badge-check') }}{{ profile.status }}</span>{% endif %}
+  <span>{{ icon('eye') }}You see: {{ 'full record' if scope == 'any' else ('your own record' if scope == 'own' else 'number, name and email only') }}</span>
+{% endcall %}
+
+<section class="section grid-2" data-reveal>
+  <div class="card">
+    <div class="card-head"><h2>Profile</h2><span class="hint">{{ profile | length }} fields visible</span></div>
+    <dl class="kv">
+      {% for key, value in profile.items() %}
+      <dt>{{ key | replace('_', ' ') }}</dt><dd>{{ value if value is not none else '—' }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Grades</h2>{% if not can('grade.write') %}<span class="hint">{{ icon('lock') }}read-only</span>{% endif %}</div>
+    {% if courses %}
+    <table class="table">
+      <thead><tr><th>Course</th><th>Status</th><th class="num">Grade</th></tr></thead>
+      <tbody>
+        {% for c in courses %}
+        <tr{% if c.status == 'dropped' %} class="is-dropped"{% endif %}>
+          <td><a href="{{ url_for('courses.show_course', code=c.code) }}" class="person-name">{{ c.title }}</a><div class="person-sub">{{ c.code }}</div></td>
+          <td>{{ status_pill(c.status) }}</td>
+          <td class="num"><span class="grade is-readonly">{{ score(c.score) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">{{ icon('lock') }} You cannot see grades for this student.</p>{% endif %}
+  </div>
+</section>
+
+{% if can_edit %}
+<section class="section card" data-reveal>
+  <div class="card-head"><h2>Edit <span class="info">record</span></h2><span class="hint">Registrar · student.update</span></div>
+  <form class="card-body" method="post" action="{{ url_for('students.update_student', student_number=profile.student_number) }}"
+        data-ajax data-success="Student record saved" data-reload>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="field"><label for="full_name">Full name</label><input class="input" id="full_name" name="full_name" maxlength="100" value="{{ edit_values.full_name }}" required></div>
+      <div class="field"><label for="date_of_birth">Date of birth</label><input class="input" id="date_of_birth" name="date_of_birth" type="date" value="{{ edit_values.date_of_birth or '' }}"></div>
+      <div class="field"><label for="programme">Programme</label><input class="input" id="programme" name="programme" maxlength="100" value="{{ edit_values.programme }}" required></div>
+      <div class="field"><label for="status">Status</label>
+        <select class="select input" id="status" name="status">
+          {% for s in ('active', 'suspended', 'graduated') %}<option value="{{ s }}"{% if s == edit_values.status %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" maxlength="254" value="{{ edit_values.email or '' }}"></div>
+      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" maxlength="20" value="{{ edit_values.phone or '' }}"></div>
+      <div class="field span-2"><label for="address">Address</label><input class="input" id="address" name="address" maxlength="200" value="{{ edit_values.address or '' }}"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check') }}Save record</button><span class="faint">Grades cannot be changed here.</span></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

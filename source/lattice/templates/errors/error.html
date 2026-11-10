@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="error-wrap">
+  <div>
+    <span class="lock-badge">{{ icon('lock' if status in (401, 403) else 'triangle-alert') }}</span>
+    <h1 class="page-title"><span class="{{ 'bad' if status in (403, 404) else 'info' }}">{{ status }}</span> · {{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <p class="mono faint">request {{ request_id }}{% if audit_id %} · audit #{{ audit_id }}{% endif %}</p>
+  </div>
+</div>
+{% endblock %}

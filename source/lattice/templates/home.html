@@ -1,0 +1,130 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import score %}
+{% block title %}Home{% endblock %}
+{% block content %}
+{% set user = current_user() %}
+<section class="hello">
+  <div class="page-head-text" data-reveal>
+    <p class="eyebrow">Signed in · {{ now_label() }}</p>
+    <h1>Hello, {{ user.display_name }}<span class="ok">.</span></h1>
+    <p class="lede-lg">You can use <strong class="ok">{{ allowed | length }}</strong> of {{ total_permissions }} actions in Lattice. Everything else stays <span class="bad">locked</span> for you.</p>
+    <div class="hello-roles">{% for r in roles %}<span class="chip chip-role">{{ role_labels_map[r] }}</span>{% endfor %}</div>
+  </div>
+  <div class="iso" data-iso="{{ primary_role }}"></div>
+</section>
+
+{% if sections.student %}
+{% set s = sections.student %}
+<section class="section" data-reveal>
+  <div class="section-head">
+    <h2>My studies</h2><span class="muted">Only your own record.</span>
+    <div class="right"><a class="btn" href="{{ url_for('students.my_record') }}">{{ icon('graduation-cap') }}Open my record</a></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="eyebrow">Courses</span><span class="stat-value" data-count="{{ s.courses }}">{{ s.courses }}</span><span class="stat-note">this semester</span></div>
+    <div class="stat"><span class="eyebrow">Graded</span><span class="stat-value" data-count="{{ s.graded }}">{{ s.graded }}</span><span class="stat-note">grades posted</span></div>
+    <div class="stat"><span class="eyebrow">Average</span><span class="stat-value" {% if s.average is not none %}data-count="{{ s.average }}" data-decimals="2"{% endif %}>{{ score(s.average) }}</span><span class="stat-note">out of 10</span></div>
+    <div class="stat"><span class="eyebrow">Can change</span><span class="stat-value"><small class="mono">contact info</small></span><span class="stat-note">email · phone · address</span></div>
+  </div>
+</section>
+{% endif %}
+
+{% if sections.lecturer is defined %}
+<section class="section" data-reveal>
+  <div class="section-head"><h2>Courses I teach</h2><span class="muted">You can grade only these courses.</span></div>
+  {% if sections.lecturer %}
+  <div class="course-grid">
+    {% for c in sections.lecturer %}
+    <a class="course-card" href="{{ url_for('courses.show_course', code=c.code) }}">
+      <span class="code">{{ c.code }}</span>{{ icon('arrow-right', 'arrow') }}
+      <h3>{{ c.title }}</h3>
+      <div class="foot"><span>{{ c.enrolled }} students</span><span>{{ c.graded }} / {{ c.enrolled }} graded</span></div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<div class="card empty">You are not assigned to a course yet.</div>{% endif %}
+</section>
+{% endif %}
+
+{% if sections.registrar %}
+{% set r = sections.registrar %}
+<section class="section" data-reveal>
+  <div class="section-head">
+    <h2>Records office</h2><span class="muted">Student records and enrollment. Grades are read-only.</span>
+    <div class="right">
+      <a class="btn" href="{{ url_for('students.list_students') }}">{{ icon('users') }}Students</a>
+      <a class="btn" href="{{ url_for('courses.list_courses') }}">{{ icon('book-open') }}Courses</a>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="eyebrow">Students</span><span class="stat-value" data-count="{{ r.students }}">{{ r.students }}</span><span class="stat-note">records</span></div>
+    <div class="stat"><span class="eyebrow">Courses</span><span class="stat-value" data-count="{{ r.courses }}">{{ r.courses }}</span><span class="stat-note">this semester</span></div>
+    <div class="stat"><span class="eyebrow">Enrollments</span><span class="stat-value" data-count="{{ r.enrollments }}">{{ r.enrollments }}</span><span class="stat-note">active</span></div>
+    <div class="stat"><span class="eyebrow">Assignments</span><span class="stat-value" data-count="{{ r.assignments }}">{{ r.assignments }}</span><span class="stat-note">lecturer ↔ course</span></div>
+  </div>
+</section>
+{% endif %}
+
+{% if sections.auditor %}
+{% set a = sections.auditor %}
+<section class="section" data-reveal>
+  <div class="section-head">
+    <h2>Security watch</h2><span class="muted">Read-only. You cannot change any record.</span>
+    <div class="right"><a class="btn" href="{{ url_for('audit.audit_log') }}">{{ icon('scroll-text') }}Open audit log</a></div>
+  </div>
+  <div class="grid-2">
+    <div class="stats">
+      <div class="stat"><span class="eyebrow">Log entries</span><span class="stat-value" data-count="{{ a.total }}">{{ a.total }}</span><span class="stat-note">hash-chained</span></div>
+      <div class="stat"><span class="eyebrow">Denied · 24 h</span><span class="stat-value bad" data-count="{{ a.denied_24h }}">{{ a.denied_24h }}</span><span class="stat-note">blocked requests</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Latest denied</h2></div>
+      {% if a.latest_denied %}
+      <ul class="mini-log">
+        {% for e in a.latest_denied %}
+        <li><span class="mono faint">#{{ e.id }}</span><span><strong>{{ e.actor_username }}</strong> · <span class="mono">{{ e.event_type }}</span></span><span class="mono faint">{{ e.occurred_at.strftime('%H:%M') }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty">Nothing was denied yet.</p>{% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if sections.admin %}
+{% set m = sections.admin %}
+<section class="section" data-reveal>
+  <div class="section-head">
+    <h2>Accounts</h2><span class="muted">You manage accounts and roles, not academic records.</span>
+    <div class="right"><a class="btn" href="{{ url_for('admin.list_users') }}">{{ icon('user') }}Users &amp; roles</a></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="eyebrow">Users</span><span class="stat-value" data-count="{{ m.users }}">{{ m.users }}</span><span class="stat-note">accounts</span></div>
+    <div class="stat"><span class="eyebrow">Disabled</span><span class="stat-value" data-count="{{ m.disabled }}">{{ m.disabled }}</span><span class="stat-note">cannot sign in</span></div>
+    <div class="stat"><span class="eyebrow">Locked now</span><span class="stat-value" data-count="{{ m.locked }}">{{ m.locked }}</span><span class="stat-note">too many failed logins</span></div>
+    <div class="stat"><span class="eyebrow">Multi-role</span><span class="stat-value" data-count="{{ m.multi_role }}">{{ m.multi_role }}</span><span class="stat-note">users with 2+ roles</span></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section grid-2" data-reveal>
+  <div class="card">
+    <div class="card-head"><h2>You <span class="ok">can</span></h2><span class="hint">from the server policy</span></div>
+    <ul class="access-list">
+      {% for item in allowed %}
+      <li><span class="ok">{{ icon('circle-check') }}</span><div><div class="what">{{ item.resource }} · {{ item.operation }}</div></div><span class="scope">{{ item.scope }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Locked <span class="bad">for you</span></h2><span class="hint">on purpose</span></div>
+    {% if denied %}
+    <ul class="access-list">
+      {% for item in denied %}
+      <li><span class="bad">{{ icon('ban') }}</span><div><div class="what">{{ item.resource }} · {{ item.operation }}</div><div class="why">{{ item.reason }}</div></div><span></span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Everything else is simply not granted (default-deny).</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

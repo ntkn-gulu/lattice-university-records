@@ -1,0 +1,58 @@
+{# Level-1 data-flow diagram (same as docs/dfd.svg), themed by lattice.css.
+   Every part has data-k so the Policy page can light up what a threat attacks. #}
+<svg class="dfd" viewBox="16 88 1452 652" role="img" aria-label="Data-flow diagram with trust boundaries TB1 to TB3" data-dfd>
+  <defs>
+    <marker id="dfd-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="dfd-a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow ok" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="dfd-a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow bad" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="dfd-a-info" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow info" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+
+  <!-- Users -->
+  <g data-k="U">
+    <rect class="d-zone" x="24" y="112" width="246" height="500" rx="14"/>
+    <text x="44" y="140" class="d-group">USERS · BROWSER</text>
+    <rect class="d-entity" x="44" y="160" width="206" height="58" rx="8"/><text x="62" y="186" class="d-name">Student</text><text x="62" y="206" class="d-small">own records only</text>
+    <rect class="d-entity" x="44" y="246" width="206" height="58" rx="8"/><text x="62" y="272" class="d-name">Lecturer</text><text x="62" y="292" class="d-small">assigned courses</text>
+    <rect class="d-entity" x="44" y="332" width="206" height="58" rx="8"/><text x="62" y="358" class="d-name">Registrar</text><text x="62" y="378" class="d-small">records, enrollment</text>
+    <rect class="d-entity" x="44" y="418" width="206" height="58" rx="8"/><text x="62" y="444" class="d-name">Security Auditor</text><text x="62" y="464" class="d-small">read-only</text>
+    <rect class="d-entity" x="44" y="504" width="206" height="58" rx="8"/><text x="62" y="530" class="d-name">System Admin</text><text x="62" y="550" class="d-small">accounts, roles</text>
+  </g>
+
+  <!-- Zones -->
+  <g data-k="APP"><rect class="d-zone" x="366" y="112" width="540" height="500" rx="14"/><text x="386" y="140" class="d-group">LATTICE WEB APP · FLASK</text></g>
+  <g data-k="DB"><rect class="d-zone" x="1030" y="112" width="426" height="500" rx="14"/><text x="1050" y="140" class="d-group">POSTGRESQL 17 · SCHEMA LATTICE</text></g>
+
+  <!-- Trust boundaries -->
+  <g data-k="TB1"><line class="d-tb" x1="318" y1="100" x2="318" y2="630"/><rect class="d-tbpill" x="284" y="96" width="68" height="22" rx="11"/><text x="318" y="111" class="d-tbtext" text-anchor="middle">TB1</text></g>
+  <g data-k="TB2"><line class="d-tb" x1="972" y1="100" x2="972" y2="630"/><rect class="d-tbpill" x="938" y="96" width="68" height="22" rx="11"/><text x="972" y="111" class="d-tbtext" text-anchor="middle">TB2</text></g>
+  <g data-k="TB3"><line class="d-tb" x1="24" y1="660" x2="1456" y2="660"/><rect class="d-tbpill" x="24" y="649" width="68" height="22" rx="11"/><text x="58" y="664" class="d-tbtext" text-anchor="middle">TB3</text></g>
+
+  <!-- Processes -->
+  <g data-k="P1"><rect class="d-proc" x="400" y="160" width="220" height="92" rx="46"/><text x="510" y="194" class="d-name" text-anchor="middle">P1 · Sign-in &amp; session</text><text x="510" y="215" class="d-small" text-anchor="middle">Argon2id · generic errors</text><text x="510" y="233" class="d-small" text-anchor="middle">lockout · token rotation</text></g>
+  <g data-k="P2"><rect class="d-proc" x="400" y="300" width="220" height="92" rx="46"/><text x="510" y="334" class="d-name" text-anchor="middle">P2 · Policy check</text><text x="510" y="355" class="d-small" text-anchor="middle">default-deny · role + scope</text><text x="510" y="373" class="d-small" text-anchor="middle">CSRF · input validation</text></g>
+  <g data-k="P3"><rect class="d-proc" x="660" y="300" width="220" height="92" rx="46"/><text x="770" y="334" class="d-name" text-anchor="middle">P3 · Records services</text><text x="770" y="355" class="d-small" text-anchor="middle">profiles · enrollment · grades</text><text x="770" y="373" class="d-small" text-anchor="middle">audit viewer (read-only)</text></g>
+  <g data-k="P4"><rect class="d-proc" x="660" y="476" width="220" height="92" rx="46"/><text x="770" y="510" class="d-name" text-anchor="middle">P4 · Audit logger</text><text x="770" y="531" class="d-small" text-anchor="middle">6 fields · secrets removed</text><text x="770" y="549" class="d-small" text-anchor="middle">hash of previous row</text></g>
+
+  <!-- Data stores -->
+  <g data-k="D1"><line class="d-store" x1="1050" y1="170" x2="1436" y2="170"/><line class="d-store" x1="1050" y1="240" x2="1436" y2="240"/><line class="d-store" x1="1100" y1="170" x2="1100" y2="240"/><text x="1075" y="210" class="d-name" text-anchor="middle">D1</text><text x="1114" y="198" class="d-name">Identity</text><text x="1114" y="220" class="d-small">users · roles · user_roles · sessions</text></g>
+  <g data-k="D2"><line class="d-store" x1="1050" y1="300" x2="1436" y2="300"/><line class="d-store" x1="1050" y1="384" x2="1436" y2="384"/><line class="d-store" x1="1100" y1="300" x2="1100" y2="384"/><text x="1075" y="347" class="d-name" text-anchor="middle">D2</text><text x="1114" y="327" class="d-name">Academic records</text><text x="1114" y="349" class="d-small">students · courses · course_assignments</text><text x="1114" y="367" class="d-small">enrollments · grades</text></g>
+  <g data-k="D3"><line class="d-store" x1="1050" y1="486" x2="1436" y2="486"/><line class="d-store" x1="1050" y1="556" x2="1436" y2="556"/><line class="d-store" x1="1100" y1="486" x2="1100" y2="556"/><text x="1075" y="526" class="d-name" text-anchor="middle">D3</text><text x="1114" y="514" class="d-name">Audit log</text><text x="1114" y="536" class="d-small">append-only · hash chain</text></g>
+
+  <!-- Flows -->
+  <g data-k="f1"><line class="d-flow" x1="270" y1="206" x2="398" y2="206" marker-end="url(#dfd-a)"/><circle class="d-num" cx="294" cy="186" r="10"/><text x="294" y="190" class="d-numtext" text-anchor="middle">1</text></g>
+  <g data-k="f2"><line class="d-flow" x1="622" y1="206" x2="1048" y2="206" marker-end="url(#dfd-a)" marker-start="url(#dfd-a)"/><circle class="d-num" cx="652" cy="188" r="10"/><text x="652" y="192" class="d-numtext" text-anchor="middle">2</text><text x="670" y="192" class="d-label">verify hash · open / close session</text></g>
+  <g data-k="f3"><line class="d-flow" x1="510" y1="254" x2="510" y2="298" marker-end="url(#dfd-a)"/><circle class="d-num" cx="530" cy="276" r="10"/><text x="530" y="280" class="d-numtext" text-anchor="middle">3</text><text x="494" y="280" class="d-label" text-anchor="end">user id + roles</text></g>
+  <g data-k="f4"><line class="d-ok" x1="622" y1="346" x2="658" y2="346" marker-end="url(#dfd-a-ok)"/><circle class="d-num ok" cx="640" cy="322" r="10"/><text x="640" y="326" class="d-numtext" text-anchor="middle">4</text><text x="640" y="296" class="d-label ok" text-anchor="middle">allowed</text></g>
+  <g data-k="f5"><polyline class="d-bad" points="510,394 510,522 658,522" marker-end="url(#dfd-a-bad)"/><circle class="d-num bad" cx="530" cy="450" r="10"/><text x="530" y="454" class="d-numtext" text-anchor="middle">5</text><text x="546" y="446" class="d-label bad">denied → logged</text><text x="546" y="464" class="d-label bad">403 / 404, no change</text></g>
+  <g data-k="f6"><line class="d-flow" x1="882" y1="346" x2="1048" y2="346" marker-end="url(#dfd-a)" marker-start="url(#dfd-a)"/><circle class="d-num" cx="938" cy="326" r="10"/><text x="938" y="330" class="d-numtext" text-anchor="middle">6</text><text x="1050" y="406" class="d-label">← 6 · parameterized SQL (%s), filtered by owner / course</text></g>
+  <g data-k="f7"><line class="d-ok" x1="770" y1="394" x2="770" y2="474" marker-end="url(#dfd-a-ok)"/><circle class="d-num ok" cx="750" cy="430" r="10"/><text x="750" y="434" class="d-numtext" text-anchor="middle">7</text><text x="732" y="434" class="d-label ok" text-anchor="end">success event</text></g>
+  <g data-k="f8"><line class="d-flow" x1="882" y1="522" x2="1048" y2="522" marker-end="url(#dfd-a)"/><circle class="d-num" cx="938" cy="502" r="10"/><text x="938" y="506" class="d-numtext" text-anchor="middle">8</text><text x="1050" y="578" class="d-label">← 8 · INSERT only · trigger blocks UPDATE / DELETE</text></g>
+  <g data-k="f9"><polyline class="d-info" points="1400,484 1400,446 850,446 850,396" marker-end="url(#dfd-a-info)"/><circle class="d-num info" cx="1400" cy="466" r="10"/><text x="1400" y="470" class="d-numtext" text-anchor="middle">9</text><text x="1050" y="438" class="d-label info">SELECT only · Auditor verifies the chain</text></g>
+  <g data-k="f10"><line class="d-flow" x1="398" y1="346" x2="272" y2="346" marker-end="url(#dfd-a)"/><circle class="d-num" cx="294" cy="326" r="10"/><text x="294" y="330" class="d-numtext" text-anchor="middle">10</text></g>
+
+  <!-- Operator / host -->
+  <g data-k="ENV"><rect class="d-entity" x="400" y="676" width="220" height="56" rx="8"/><text x="418" y="700" class="d-name">.env secrets</text><text x="418" y="720" class="d-small">git-ignored · read at start-up</text><line class="d-op" x1="510" y1="674" x2="510" y2="614" marker-end="url(#dfd-a)"/></g>
+  <g data-k="GIT"><rect class="d-entity" x="660" y="676" width="220" height="56" rx="8"/><text x="678" y="700" class="d-name">Git repository</text><text x="678" y="720" class="d-small">source only · no secrets</text></g>
+  <g data-k="SU"><rect class="d-entity" x="1132" y="676" width="220" height="56" rx="8"/><text x="1150" y="700" class="d-name">DB superuser</text><text x="1150" y="720" class="d-small">init only: schema, GRANTs</text><line class="d-op" x1="1242" y1="674" x2="1242" y2="614" marker-end="url(#dfd-a)"/></g>
+</svg>

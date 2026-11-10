@@ -1,0 +1,73 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Audit log{% endblock %}
+{% block page %}audit{% endblock %}
+{% block content %}
+{% call page_head([('Home', url_for('home.index')), ('Audit', none)], 'Audit', accent='log', tone='info', iso='auditor') %}
+  <span>{{ icon('eye') }}Read-only for you</span>
+  <span>{{ icon('database') }}Append-only in the database</span>
+  <span>{{ icon('link') }}Each row holds the hash of the row before it</span>
+{% endcall %}
+
+<section class="stats" data-reveal>
+  <div class="stat"><span class="eyebrow">Entries</span><span class="stat-value" data-count="{{ stats.total }}" data-stat="total">{{ stats.total }}</span><span class="stat-note">since the database was created</span></div>
+  <div class="stat"><span class="eyebrow">Success</span><span class="stat-value ok" data-count="{{ stats.success }}">{{ stats.success }}</span><span class="stat-note">allowed actions</span></div>
+  <div class="stat"><span class="eyebrow">Denied</span><span class="stat-value bad" data-count="{{ stats.denied }}">{{ stats.denied }}</span><span class="stat-note">blocked by the server</span></div>
+  <div class="stat"><span class="eyebrow">Failure</span><span class="stat-value" data-count="{{ stats.failure }}">{{ stats.failure }}</span><span class="stat-note">failed sign-ins and checks</span></div>
+</section>
+
+<section class="card" data-reveal>
+  <div class="card-head">
+    <h2>Hash <span class="ok">chain</span></h2>
+    <span class="muted">The database recomputes every hash. One changed row breaks the chain.</span>
+    <form class="hint" method="post" action="{{ url_for('audit.verify_chain') }}" data-verify>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('shield-check') }}Verify chain</button>
+    </form>
+  </div>
+  <div class="chain" data-chain aria-hidden="true">
+    {% for i in range([stats.total, 200] | min) %}<i></i>{% endfor %}
+  </div>
+  <p class="chain-status muted" data-chain-status role="status">
+    {% if request.args.get('verified') %}Verified. See the newest AUDIT_CHAIN_VERIFIED row below.
+    {% else %}Not checked yet. Press <strong>Verify chain</strong>.{% endif %}
+  </p>
+</section>
+
+<section class="section card" data-reveal>
+  <form class="filters" method="get" action="{{ url_for('audit.audit_log') }}">
+    <select class="select" name="event" aria-label="Event type">
+      <option value="">All events</option>
+      {% for e in event_types %}<option value="{{ e }}"{% if e == filters.event %} selected{% endif %}>{{ e }}</option>{% endfor %}
+    </select>
+    <select class="select" name="result" aria-label="Result">
+      <option value="">All results</option>
+      {% for r in ('SUCCESS', 'DENIED', 'FAILURE') %}<option value="{{ r }}"{% if r == filters.result %} selected{% endif %}>{{ r }}</option>{% endfor %}
+    </select>
+    <input class="input" name="actor" value="{{ filters.actor or '' }}" placeholder="Actor username" maxlength="32" aria-label="Actor">
+    <button class="btn btn-sm" type="submit">{{ icon('search') }}Filter</button>
+    {% if filters.event or filters.result or filters.actor %}<a class="btn btn-sm btn-ghost" href="{{ url_for('audit.audit_log') }}">Clear</a>{% endif %}
+    <button class="btn btn-sm btn-ghost hint" type="button" data-live-toggle><span class="live" data-live>Live</span></button>
+  </form>
+  <table class="table log-table" data-audit-table data-last-id="{{ stats.last_id }}"
+         data-query="{{ request.query_string.decode() }}">
+    <thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Event</th><th class="hide-sm">Target</th><th>Result</th><th class="hide-sm">Details</th><th class="hide-sm">Hash</th></tr></thead>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td class="mono faint">{{ e.id }}</td>
+        <td class="when">{{ e.occurred_at.strftime('%d %b %H:%M:%S') }}</td>
+        <td class="mono">{{ e.actor_username }}</td>
+        <td class="event">{{ e.event_type }}</td>
+        <td class="hide-sm mono muted">{{ e.target or '—' }}</td>
+        <td><span class="result result-{{ e.result }}">{{ e.result }}</span></td>
+        <td class="hide-sm details">{% for k, v in e.details.items() if k not in ('ip', 'method') %}{{ k }}={{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+        <td class="hide-sm hash" title="{{ e.row_hash }}">{{ e.row_hash[:12] }}…</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">No entry matches these filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

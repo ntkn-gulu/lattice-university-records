@@ -1,0 +1,116 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Access policy{% endblock %}
+{% block page %}policy{% endblock %}
+{% block content %}
+{% set short = {'own': 'Own', 'assigned_course': 'Assigned', 'enrolled_in_assigned': 'Their students',
+                'enrolled_courses': 'Enrolled', 'any': 'All'} %}
+{% set user_roles = current_user().roles | map(attribute='value') | list %}
+{% call page_head([('Home', url_for('home.index')), ('Policy', none)], 'Access', accent='policy', tone='info',
+                  iso='auditor' if 'auditor' in user_roles else 'admin') %}
+  <span>{{ icon('scale') }}{{ matrix | length }} permissions · {{ roles | length }} roles</span>
+  <span>{{ icon('ban') }}Default-deny: anything not listed is refused</span>
+  <span>{{ icon('file-text') }}Read from <span class="mono">policy.py</span>, the same file the server uses</span>
+{% endcall %}
+
+<script type="application/json" id="policy-data">{{ {'roles': roles, 'scopes': short, 'matrix': matrix, 'explicit': explicit_denials, 'sod': sod_conflicts, 'threats': threats, 'mine': user_roles} | tojson }}</script>
+
+<section class="section card" data-reveal>
+  <div class="card-head">
+    <h2>What <span class="info">if</span> a user had these roles?</h2>
+    <div class="hint role-toggles" data-role-toggles>
+      {% for code, label in roles.items() %}
+      <button type="button" class="chip chip-role role-toggle" data-role="{{ code }}" aria-pressed="{{ 'true' if code in user_roles else 'false' }}">{{ code }}</button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="sod-banner" data-sod-banner hidden>{{ icon('triangle-alert') }}<span data-sod-text></span></div>
+  <div class="table-scroll">
+  <table class="matrix" data-matrix>
+    <thead>
+      <tr>
+        <th>Resource · operation</th>
+        {% for code, label in roles.items() %}<th class="m" data-col="{{ code }}">{{ label }}</th>{% endfor %}
+        <th class="m col-result">Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in matrix %}
+      <tr data-permission="{{ row.permission }}">
+        <td class="op">{{ row.resource }} · {{ row.operation }}<small>{{ row.permission }}{% if row.condition %} — {{ row.condition }}{% endif %}</small></td>
+        {% for code in roles %}
+        {% set scope = row.grants[code] %}
+        {% set ex = explicit_denials | selectattr('role', 'equalto', code) | selectattr('permission', 'equalto', row.permission) | list %}
+        <td class="m {{ 'm-any' if scope == 'any' else ('m-scope' if scope else ('m-explicit' if ex else 'm-deny')) }}" data-col="{{ code }}">
+          {{ short[scope] if scope else ('Denied' if ex else '—') }}
+        </td>
+        {% endfor %}
+        <td class="m col-result" data-result>—</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td class="op">Audit log · Update / delete<small>blocked in the database for every account</small></td>
+        {% for code in roles %}<td class="m m-explicit" data-col="{{ code }}">Denied</td>{% endfor %}
+        <td class="m col-result m-explicit">Denied</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="section card" data-reveal>
+  <div class="card-head">
+    <h2>Threats on the <span class="bad">data flow</span></h2>
+    <span class="hint">Click a threat to see where it attacks</span>
+  </div>
+  <div class="dfd-wrap">
+    <div class="dfd-canvas">{% include "partials/dfd.html" %}</div>
+    <div class="threat-panel">
+      <ul class="threat-list" data-threats>
+        {% for t in threats %}
+        <li><button type="button" data-threat="{{ t.id }}" aria-pressed="false">
+          <span class="tid">{{ t.id }}</span><span class="tname">{{ t.title }}</span><span class="trisk">{{ t.risk }}</span>
+        </button></li>
+        {% endfor %}
+      </ul>
+      <div>
+        <p class="threat-hint" data-threat-hint>{{ icon('arrow-right') }} Pick a threat. The parts of the diagram it attacks turn red; here you see the control and the tests that prove it.</p>
+        <div class="threat-detail" data-threat-detail hidden>
+          <div><span class="eyebrow" data-td-aspect></span></div>
+          <div><strong>Control:</strong> <span class="ok" data-td-control></span></div>
+          <div class="tests" data-td-tests></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section grid-2" data-reveal>
+  <div class="card">
+    <div class="card-head"><h2>Every route</h2><span class="hint">no rule = the app refuses to start</span></div>
+    <table class="table">
+      <thead><tr><th>Route</th><th>Rule</th></tr></thead>
+      <tbody>
+        {% for r in routes %}
+        <tr><td class="mono">{{ r.methods | join(',') }} {{ r.path }}</td>
+            <td>{% if r.access == 'public' %}<span class="chip">public</span>{% elif r.access == 'authenticated' %}<span class="chip">signed in</span>{% else %}<span class="chip chip-ok mono">{{ r.permission }}</span>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Role assignments</h2><span class="hint">read-only here</span></div>
+    <table class="table">
+      <thead><tr><th>User</th><th>Roles</th></tr></thead>
+      <tbody>
+        {% for a in assignments %}
+        <tr{% if a.is_disabled %} class="is-dropped"{% endif %}>
+          <td><div class="person-name">{{ a.display_name }}</div><div class="person-sub">{{ a.username }}{{ ' · disabled' if a.is_disabled }}</div></td>
+          <td class="roles-cell">{% for role in a.roles if role %}<span class="chip chip-role">{{ role }}</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

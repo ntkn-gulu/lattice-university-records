@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import page_head, score, status_pill %}
+{% block title %}My record{% endblock %}
+{% block content %}
+{% call page_head([('Home', url_for('home.index')), ('My record', none)], profile.full_name, code=profile.student_number, iso='student') %}
+  <span>{{ icon('graduation-cap') }}{{ profile.programme }}</span>
+  <span>{{ icon('badge-check') }}{{ profile.status }}</span>
+  <span>{{ icon('user') }}<span class="mono">{{ profile.username }}</span></span>
+{% endcall %}
+
+{% set graded = courses | rejectattr('score', 'none') | list %}
+<section class="stats" data-reveal>
+  <div class="stat"><span class="eyebrow">Courses</span><span class="stat-value" data-count="{{ courses | selectattr('status', 'equalto', 'enrolled') | list | length }}">{{ courses | selectattr('status', 'equalto', 'enrolled') | list | length }}</span><span class="stat-note">enrolled</span></div>
+  <div class="stat"><span class="eyebrow">Graded</span><span class="stat-value" data-count="{{ graded | length }}">{{ graded | length }}</span><span class="stat-note">of {{ courses | length }}</span></div>
+  <div class="stat"><span class="eyebrow">Average</span>
+    {% if graded %}{% set avg = (graded | sum(attribute='score')) / (graded | length) %}
+    <span class="stat-value" data-count="{{ avg | two_dp }}" data-decimals="2">{{ avg | two_dp }}</span>
+    {% else %}<span class="stat-value">—</span>{% endif %}
+    <span class="stat-note">out of 10</span></div>
+  <div class="stat"><span class="eyebrow">Visible to</span><span class="stat-value"><small class="mono">you only</small></span><span class="stat-note">+ your lecturers, the registrar</span></div>
+</section>
+
+<section class="card" data-reveal>
+  <div class="card-head"><h2>My courses</h2><span class="hint">{{ icon('lock') }}Grades are read-only for students</span></div>
+  <table class="table">
+    <thead><tr><th>Course</th><th class="hide-sm">Credits</th><th>Status</th><th class="num">Grade</th></tr></thead>
+    <tbody>
+      {% for c in courses %}
+      <tr{% if c.status == 'dropped' %} class="is-dropped"{% endif %}>
+        <td><div class="person-name">{{ c.title }}</div><div class="person-sub">{{ c.code }}</div></td>
+        <td class="hide-sm mono">{{ c.credits }}</td>
+        <td>{{ status_pill(c.status) }}</td>
+        <td class="num"><span class="grade is-readonly">{{ score(c.score) }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="empty">You are not enrolled in any course yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="section grid-2" data-reveal>
+  <div class="card">
+    <div class="card-head"><h2>Profile</h2><span class="hint">Only the registrar can change these</span></div>
+    <dl class="kv">
+      <dt>Number</dt><dd class="mono">{{ profile.student_number }}</dd>
+      <dt>Name</dt><dd>{{ profile.full_name }}</dd>
+      <dt>Born</dt><dd>{{ profile.date_of_birth or '—' }}</dd>
+      <dt>Programme</dt><dd>{{ profile.programme }}</dd>
+      <dt>Status</dt><dd>{{ status_pill(profile.status) }}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Contact <span class="ok">info</span></h2><span class="hint">You can change this</span></div>
+    <form class="card-body" method="post" action="{{ url_for('students.update_my_contact') }}"
+          data-ajax data-success="Contact info saved">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" maxlength="254" value="{{ profile.email or '' }}"></div>
+      <div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" maxlength="20" value="{{ profile.phone or '' }}"></div>
+      <div class="field"><label for="address">Address</label><input class="input" id="address" name="address" maxlength="200" value="{{ profile.address or '' }}"></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check') }}Save changes</button><span class="faint">Every change is written to the audit log.</span></div>
+    </form>
+  </div>
+</section>
+{% endblock %}

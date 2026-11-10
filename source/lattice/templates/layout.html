@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo, theme_toggle %}
+{% block body %}
+{% set user = current_user() %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{{ url_for('home.index') }}">{{ logo() }}<span class="brand-name">Lattice</span></a>
+    {% if user %}
+    <nav class="nav" aria-label="Main">
+      {% for item in nav_items() %}
+      <a href="{{ url_for(item.endpoint) }}"{% if item.active %} aria-current="page"{% endif %}>{{ icon(item.icon) }}<span>{{ item.label }}</span></a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <div class="topbar-right">
+      {% if user %}
+      {% for role in user.roles %}<span class="chip chip-role">{{ role.value }}</span>{% endfor %}
+      <div class="who"><strong>{{ user.display_name }}</strong><span>{{ user.username }}</span></div>
+      {{ theme_toggle() }}
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="icon-btn" type="submit" aria-label="Sign out" title="Sign out">{{ icon('log-out') }}</button>
+      </form>
+      {% else %}
+      {{ theme_toggle() }}
+      <a class="btn" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<main class="frame" id="main">
+  <span class="rail rail-left" aria-hidden="true"></span>
+  <span class="rail rail-right" aria-hidden="true"></span>
+  <span class="corner corner-tl" aria-hidden="true"></span>
+  <span class="corner corner-tr" aria-hidden="true"></span>
+  {% block content %}{% endblock %}
+</main>
+<div class="gutter gutter-left" aria-hidden="true">Lattice · University Records · <b>default-deny</b></div>
+<div class="gutter gutter-right" aria-hidden="true">Request {{ g.request_id }} · {{ now_label() }}</div>
+
+<footer class="page-foot">
+  <span>Lattice · University Records</span>
+  <span>request {{ g.request_id }}</span>
+  <span>Every action here is checked on the server and written to the audit log.</span>
+</footer>
+<div class="toasts" aria-live="polite"></div>
+{% endblock %}
