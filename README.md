@@ -1,22 +1,61 @@
 # Lattice — University Records
 
-*Every door is locked. Only the right key opens it.*
+**Every door is locked. Only the right key opens it.**
 
-Lattice is a small University Records System built for the group assignment
-**"Design, Implement, and Audit Secure Access Control"**
-(course *Introduction to Information Security*, class N05, group 16).
+A University Records System that shows secure access control from the login form down to the
+database: five roles, default-deny on every route, record-level checks inside SQL,
+and an append-only audit log that proves its own integrity.
 
-It keeps users, student profiles, courses, enrollment, grades and a security audit log.
-It has five roles (Student, Lecturer, Registrar, Security Auditor, System Administrator). Every
-request is checked **on the server**, with **default-deny**, record-level scope checks
-and a second layer of rules inside PostgreSQL.
+![Lattice sign-in: a lattice of locked doors](evidence/screenshots/01_login.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="evidence/screenshots/07_allowed_lecturer_grade_update.png" alt="Gradebook: a lecturer edits a grade in an assigned course"><br><sub><b>Gradebook</b> · a lecturer edits a grade in an assigned course; the change is logged with old and new value</sub></td>
+    <td width="50%"><img src="evidence/screenshots/15_audit_chain_verified.png" alt="Audit console with a verified hash chain"><br><sub><b>Audit console</b> · PostgreSQL recomputes the SHA-256 chain; one edited row would break it</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="evidence/screenshots/17_policy_dfd_threat.png" alt="Interactive data-flow diagram with a highlighted threat"><br><sub><b>Security posture</b> · click a threat to see where it attacks the data flow and which tests prove the control</sub></td>
+    <td width="50%"><img src="evidence/screenshots/20_test_bench_overview.png" alt="Test Bench: 35 of 35 cases passed"><br><sub><b>Test Bench</b> · 35 cases, 117 checks, replayed from the real <code>pytest</code> run</sub></td>
+  </tr>
+</table>
 
 | | |
 |---|---|
+| Course | Introduction to Information Security · class N05 · group 16 · assignment *Design, Implement, and Audit Secure Access Control* |
 | Members | Tạ Dưỡng (523H0131) · Nguyễn Thái Khánh Nam (523H0159) |
-| Stack | Python 3.13 · Flask 3.1 · PostgreSQL 17 (Docker) · psycopg 3 (hand-written, parameterized SQL) · Argon2id · waitress |
-| Frontend | Server-rendered Jinja templates, vanilla JS + anime.js (self-hosted), strict CSP, no build step |
-| Tests | 35 test cases (T01–T35), 117 automated pytest checks against the real database |
+| Stack | Python 3.13 · Flask 3.1 · PostgreSQL 17 (Docker) · psycopg 3 with hand-written, parameterized SQL · Argon2id · waitress |
+| Frontend | Server-rendered Jinja, vanilla JS + anime.js (self-hosted), strict CSP, no build step |
+| Tests | 35 test cases (T01–T35) · 117 automated checks against the real database · all passing |
+
+## How a request is checked
+
+Every request passes the same gates. A "no" at any gate stops the request on the server, the
+transaction is rolled back and nothing changes. Visitors who are not signed in are sent to the
+login page; every failed sign-in, missing CSRF token and refused action of a signed-in user is
+written to the audit log.
+The database keeps its own copy of the most important rules, so even an app bug cannot let a
+wrong grade or role change through.
+
+```mermaid
+flowchart LR
+    B["Browser"] --> S["Session + CSRF<br/>hashed token, idle 30 min"]
+    S --> P["Permission<br/>policy.py, default-deny"]
+    P --> Q["Record scope in SQL<br/>own record / assigned course"]
+    Q --> D[("PostgreSQL<br/>least-privilege account<br/>triggers re-check grades and roles")]
+    S -. "failed sign-in, bad CSRF" .-> A[("Audit log<br/>append-only, hash chain")]
+    P -. refused .-> A
+    Q -. refused .-> A
+```
+
+Changes that are allowed (grades, enrollment, accounts, roles) are logged too, with old and new values.
+
+| Role | Can | Cannot |
+|---|---|---|
+| Student | See own record, enrollment and grades; change own contact info | See any other student (404), change grades |
+| Lecturer | See the roster of assigned courses; create and change grades there | Grade other courses, students who dropped, or themselves |
+| Registrar | Manage student records, enrollment and lecturer assignment; read grades | Change grades; change enrollment in a course they teach |
+| Security Auditor | Read the audit log, verify the chain, read the access policy | Change anything |
+| System Administrator | Create, disable and enable accounts; assign and remove roles | See grades or student records; change their own roles; be an Auditor too |
 
 ---
 
@@ -101,6 +140,9 @@ JSON without running the tests again: `./.venv/Scripts/python tests/bench_record
 
 ## 4. Where each requirement is
 
+<details>
+<summary>Requirement → code → test map (click to open)</summary>
+
 | Requirement (brief) | Code | Proof |
 |---|---|---|
 | **3.1** Login, modern hash, generic errors | `source/lattice/auth.py` (Argon2id t=3 m=64 MiB p=4, dummy hash, lockout) | T01–T03, T28, T32 |
@@ -119,6 +161,8 @@ JSON without running the tests again: `./.venv/Scripts/python tests/bench_record
 | **Task 4** ≥ 20 tests with 8 fields | `tests/`, `tests/catalogue.py` | `evidence/test-bench.html` |
 | **Task 5** Limitations and improvements | `docs/security_analysis.md` | — |
 
+</details>
+
 ## 5. Security controls at a glance
 
 | Layer | Control |
@@ -134,6 +178,9 @@ Known limits and what we would add next (MFA, TLS, backups, …) are in
 [`docs/security_analysis.md`](docs/security_analysis.md).
 
 ## 6. Folder layout
+
+<details>
+<summary>Show the folder tree</summary>
 
 ```
 README.md                 this file
@@ -154,6 +201,8 @@ demo-video-link.txt       link to the demo video
 
 See [architecture.md](architecture.md) for every file and what it does.
 
+</details>
+
 ## 7. Troubleshooting
 
 | Problem | Fix |
@@ -166,6 +215,9 @@ See [architecture.md](architecture.md) for every file and what it does.
 | An account is locked after testing | Wait 15 minutes or rebuild the database |
 
 ### Without Docker (plan B)
+
+<details>
+<summary>Steps for a local PostgreSQL 17</summary>
 
 Install PostgreSQL 17, keep `DB_HOST=127.0.0.1` and set `DB_PORT` (usually 5432) in `.env`. Then run
 these commands as the `postgres` superuser, replacing the two passwords with the values from your `.env`:
@@ -185,3 +237,5 @@ psql -U postgres -d lattice -v ON_ERROR_STOP=1 -f database/seed-data.sql
 
 For the tests, run the same steps for a database named `lattice_test`, without creating the roles a
 second time (see `database/init/30_test_db.sh`).
+
+</details>
