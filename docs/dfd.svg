@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 940" width="1480" height="940" font-family="Inter, 'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#374151"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/>
+    </marker>
+    <style>
+      .title { font-size: 26px; font-weight: 700; fill: #111827; letter-spacing: -0.5px; }
+      .sub   { font-size: 14px; fill: #6b7280; }
+      .group { font-size: 13px; font-weight: 600; fill: #6b7280; letter-spacing: 1.2px; }
+      .name  { font-size: 16px; font-weight: 600; fill: #111827; }
+      .small { font-size: 12.5px; fill: #4b5563; }
+      .flow  { font-size: 12.5px; fill: #374151; }
+      .num   { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .tb    { font-size: 12.5px; font-weight: 700; fill: #b91c1c; letter-spacing: 0.6px; }
+      .tbnote { font-size: 12.5px; fill: #b91c1c; }
+      .ok    { fill: #15803d; }
+      .bad   { fill: #b91c1c; }
+      .info  { fill: #1d4ed8; }
+    </style>
+  </defs>
+
+  <rect width="1480" height="940" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="40" y="52" class="title">Lattice — Data-flow diagram</text>
+  <text x="40" y="78" class="sub">Level-1 DFD with trust boundaries. Numbers follow one request from login to the audit log.</text>
+
+  <!-- ========== Users (external entities) ========== -->
+  <rect x="24" y="112" width="246" height="500" rx="14" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="44" y="140" class="group">USERS · BROWSER</text>
+  <rect x="44" y="160" width="206" height="58" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="62" y="186" class="name">Student</text>
+  <text x="62" y="206" class="small">own records only</text>
+  <rect x="44" y="246" width="206" height="58" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="62" y="272" class="name">Lecturer</text>
+  <text x="62" y="292" class="small">assigned courses</text>
+  <rect x="44" y="332" width="206" height="58" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="62" y="358" class="name">Registrar</text>
+  <text x="62" y="378" class="small">records, enrollment</text>
+  <rect x="44" y="418" width="206" height="58" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="62" y="444" class="name">Security Auditor</text>
+  <text x="62" y="464" class="small">read-only</text>
+  <rect x="44" y="504" width="206" height="58" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="62" y="530" class="name">System Admin</text>
+  <text x="62" y="550" class="small">accounts, roles</text>
+
+  <!-- ========== TB1 ========== -->
+  <line x1="318" y1="100" x2="318" y2="630" stroke="#dc2626" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect x="284" y="96" width="68" height="22" rx="11" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="318" y="111" class="tb" text-anchor="middle">TB1</text>
+  <text x="24" y="650" class="tbnote">TB1 · Browser ↔ App: nothing from the browser is trusted</text>
+
+  <!-- ========== Web app ========== -->
+  <rect x="366" y="112" width="540" height="500" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="386" y="140" class="group">LATTICE WEB APP · FLASK</text>
+
+  <rect x="400" y="160" width="220" height="92" rx="46" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+  <text x="510" y="194" class="name" text-anchor="middle">P1 · Sign-in &amp; session</text>
+  <text x="510" y="215" class="small" text-anchor="middle">Argon2id · generic errors</text>
+  <text x="510" y="233" class="small" text-anchor="middle">lockout · token rotation</text>
+
+  <rect x="400" y="300" width="220" height="92" rx="46" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+  <text x="510" y="334" class="name" text-anchor="middle">P2 · Policy check</text>
+  <text x="510" y="355" class="small" text-anchor="middle">default-deny · role + scope</text>
+  <text x="510" y="373" class="small" text-anchor="middle">CSRF · input validation</text>
+
+  <rect x="660" y="300" width="220" height="92" rx="46" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+  <text x="770" y="334" class="name" text-anchor="middle">P3 · Records services</text>
+  <text x="770" y="355" class="small" text-anchor="middle">profiles · enrollment · grades</text>
+  <text x="770" y="373" class="small" text-anchor="middle">audit viewer (read-only)</text>
+
+  <rect x="660" y="476" width="220" height="92" rx="46" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+  <text x="770" y="510" class="name" text-anchor="middle">P4 · Audit logger</text>
+  <text x="770" y="531" class="small" text-anchor="middle">6 fields · secrets removed</text>
+  <text x="770" y="549" class="small" text-anchor="middle">hash of previous row</text>
+
+  <!-- ========== TB2 ========== -->
+  <line x1="972" y1="100" x2="972" y2="630" stroke="#dc2626" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect x="938" y="96" width="68" height="22" rx="11" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="972" y="111" class="tb" text-anchor="middle">TB2</text>
+  <text x="1030" y="650" class="tbnote">TB2 · App ↔ DB: only as urs_app, least privilege</text>
+
+  <!-- ========== Database ========== -->
+  <rect x="1030" y="112" width="426" height="500" rx="14" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="1050" y="140" class="group">POSTGRESQL 17 · SCHEMA LATTICE</text>
+
+  <!-- D1 -->
+  <line x1="1050" y1="170" x2="1436" y2="170" stroke="#111827" stroke-width="1.5"/>
+  <line x1="1050" y1="240" x2="1436" y2="240" stroke="#111827" stroke-width="1.5"/>
+  <line x1="1100" y1="170" x2="1100" y2="240" stroke="#111827" stroke-width="1.5"/>
+  <text x="1075" y="210" class="name" text-anchor="middle">D1</text>
+  <text x="1114" y="198" class="name">Identity</text>
+  <text x="1114" y="220" class="small">users · roles · user_roles · sessions</text>
+
+  <!-- D2 -->
+  <line x1="1050" y1="300" x2="1436" y2="300" stroke="#111827" stroke-width="1.5"/>
+  <line x1="1050" y1="384" x2="1436" y2="384" stroke="#111827" stroke-width="1.5"/>
+  <line x1="1100" y1="300" x2="1100" y2="384" stroke="#111827" stroke-width="1.5"/>
+  <text x="1075" y="347" class="name" text-anchor="middle">D2</text>
+  <text x="1114" y="327" class="name">Academic records</text>
+  <text x="1114" y="349" class="small">students · courses · course_assignments</text>
+  <text x="1114" y="367" class="small">enrollments · grades</text>
+  <text x="1050" y="406" class="flow">← 6 · parameterized SQL (%s), filtered by owner / course</text>
+
+  <!-- D3 -->
+  <line x1="1050" y1="486" x2="1436" y2="486" stroke="#111827" stroke-width="1.5"/>
+  <line x1="1050" y1="556" x2="1436" y2="556" stroke="#111827" stroke-width="1.5"/>
+  <line x1="1100" y1="486" x2="1100" y2="556" stroke="#111827" stroke-width="1.5"/>
+  <text x="1075" y="526" class="name" text-anchor="middle">D3</text>
+  <text x="1114" y="514" class="name">Audit log</text>
+  <text x="1114" y="536" class="small">append-only · hash chain</text>
+  <text x="1050" y="578" class="flow">← 8 · INSERT only · trigger blocks UPDATE / DELETE</text>
+
+  <!-- ========== Flows ========== -->
+  <!-- 1: users -> P1 -->
+  <line x1="270" y1="206" x2="398" y2="206" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="294" cy="186" r="10" fill="#111827"/><text x="294" y="190" class="num" text-anchor="middle">1</text>
+
+  <!-- 2: P1 <-> D1 -->
+  <line x1="622" y1="206" x2="1048" y2="206" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <circle cx="652" cy="188" r="10" fill="#111827"/><text x="652" y="192" class="num" text-anchor="middle">2</text>
+  <text x="670" y="192" class="flow">verify hash · open / close session</text>
+
+  <!-- 3: P1 -> P2 -->
+  <line x1="510" y1="254" x2="510" y2="298" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="530" cy="276" r="10" fill="#111827"/><text x="530" y="280" class="num" text-anchor="middle">3</text>
+  <text x="494" y="280" class="flow" text-anchor="end">user id + roles</text>
+
+  <!-- 4: P2 -> P3 allowed -->
+  <line x1="622" y1="346" x2="658" y2="346" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <circle cx="640" cy="322" r="10" fill="#15803d"/><text x="640" y="326" class="num" text-anchor="middle">4</text>
+  <text x="640" y="296" class="flow ok" text-anchor="middle">allowed</text>
+
+  <!-- 5: P2 -> P4 denied -->
+  <polyline points="510,394 510,522 658,522" fill="none" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <circle cx="530" cy="450" r="10" fill="#b91c1c"/><text x="530" y="454" class="num" text-anchor="middle">5</text>
+  <text x="546" y="446" class="flow bad">denied → logged</text>
+  <text x="546" y="464" class="flow bad">403 / 404, no change</text>
+
+  <!-- 6: P3 <-> D2 -->
+  <line x1="882" y1="346" x2="1048" y2="346" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <circle cx="938" cy="326" r="10" fill="#111827"/><text x="938" y="330" class="num" text-anchor="middle">6</text>
+
+  <!-- 7: P3 -> P4 success -->
+  <line x1="770" y1="394" x2="770" y2="474" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <circle cx="750" cy="430" r="10" fill="#15803d"/><text x="750" y="434" class="num" text-anchor="middle">7</text>
+  <text x="732" y="434" class="flow ok" text-anchor="end">success event</text>
+
+  <!-- 8: P4 -> D3 -->
+  <line x1="882" y1="522" x2="1048" y2="522" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="938" cy="502" r="10" fill="#111827"/><text x="938" y="506" class="num" text-anchor="middle">8</text>
+
+  <!-- 9: auditor reads D3 through P3 (dashed, read-only) -->
+  <polyline points="1400,484 1400,446 850,446 850,396" fill="none" stroke="#1d4ed8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-blue)"/>
+  <circle cx="1400" cy="466" r="10" fill="#1d4ed8"/><text x="1400" y="470" class="num" text-anchor="middle">9</text>
+  <text x="1050" y="438" class="flow info">SELECT only · Auditor verifies the chain</text>
+
+  <!-- 10: response back to users -->
+  <line x1="398" y1="346" x2="272" y2="346" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="294" cy="326" r="10" fill="#111827"/><text x="294" y="330" class="num" text-anchor="middle">10</text>
+
+  <!-- ========== TB3: operator / host ========== -->
+  <line x1="24" y1="692" x2="1456" y2="692" stroke="#dc2626" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect x="24" y="681" width="68" height="22" rx="11" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="58" y="696" class="tb" text-anchor="middle">TB3</text>
+  <text x="24" y="722" class="tbnote">TB3 · Operator / host: outside the app, highest privilege</text>
+
+  <rect x="400" y="744" width="220" height="74" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="418" y="772" class="name">.env secrets</text>
+  <text x="418" y="794" class="small">git-ignored · read at start-up</text>
+  <line x1="510" y1="742" x2="510" y2="614" stroke="#6b7280" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+
+  <rect x="660" y="744" width="220" height="74" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="678" y="772" class="name">Git repository</text>
+  <text x="678" y="794" class="small">source only · no secrets</text>
+
+  <rect x="1132" y="744" width="220" height="74" rx="8" fill="#fff" stroke="#9ca3af"/>
+  <text x="1150" y="772" class="name">DB superuser</text>
+  <text x="1150" y="794" class="small">init only: schema, GRANTs</text>
+  <line x1="1242" y1="742" x2="1242" y2="614" stroke="#6b7280" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+
+  <!-- ========== Legend ========== -->
+  <g transform="translate(40, 870)">
+    <rect x="0" y="-16" width="24" height="20" rx="10" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+    <text x="34" y="0" class="small">process</text>
+    <line x1="110" y1="-14" x2="140" y2="-14" stroke="#111827" stroke-width="1.5"/>
+    <line x1="110" y1="2" x2="140" y2="2" stroke="#111827" stroke-width="1.5"/>
+    <text x="150" y="0" class="small">data store</text>
+    <rect x="240" y="-16" width="28" height="20" rx="4" fill="#fff" stroke="#9ca3af"/>
+    <text x="278" y="0" class="small">external entity</text>
+    <line x1="390" y1="-6" x2="430" y2="-6" stroke="#dc2626" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="440" y="0" class="small">trust boundary</text>
+    <line x1="550" y1="-6" x2="590" y2="-6" stroke="#15803d" stroke-width="2"/>
+    <text x="600" y="0" class="small">allowed path</text>
+    <line x1="700" y1="-6" x2="740" y2="-6" stroke="#b91c1c" stroke-width="2"/>
+    <text x="750" y="0" class="small">denied path</text>
+    <line x1="850" y1="-6" x2="890" y2="-6" stroke="#1d4ed8" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <text x="900" y="0" class="small">read-only</text>
+  </g>
+  <text x="40" y="906" class="small">1 · login form, or a request with the session cookie</text>
+  <text x="460" y="906" class="small">10 · the page, or a generic 403 / 404 page with a request ID</text>
+</svg>
